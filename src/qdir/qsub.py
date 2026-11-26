@@ -13,11 +13,12 @@ dprefix = os.environ.get(
 )  # regular expression prefix used to recognize optional file directives
 
 parser.description = __doc__
-default.name = os.environ.get("PBS_JOBNAME")
+default.name = os.environ.get("QDIR_JOBNAME", "{cmd[0]}")
 parser.add_argument(
     "-N",
     "--name",
-    help="Name for the job. Default is cmd[-1]",
+    help="Name for the job. "
+    f"Default is environment variable QDIR_JOBNAME or {default.name}",
     default=default.name,
 )
 try:

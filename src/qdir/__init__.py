@@ -24,6 +24,7 @@ __url__ = "https://github.com/costerwi/qdir/"
 
 import os
 import signal
+import string
 import subprocess
 import sys
 from argparse import ArgumentParser, Namespace
@@ -78,6 +79,26 @@ if os.name == "nt":
         _ = Path(".").owner()  # test if Path has owner method
     except NotImplementedError:
         Path.owner = winOwner  # monkey patch if needed
+
+
+class Formatter(string.Formatter):
+    """String formatter also supporting negative index for {cmd[-1]}"""
+
+    def get_field(self, field_name, args, kwargs):
+        first, rest = string._string.formatter_field_name_split(field_name)
+        obj = self.get_value(first, args, kwargs)
+
+        # loop through the rest of the field_name, doing
+        #  getattr or getitem as needed
+        for is_attr, i in rest:
+            if is_attr:
+                obj = getattr(obj, i)
+            elif hasattr(obj, "index"):  # list-like
+                obj = obj[int(i)]
+            else:
+                obj = obj[i]
+
+        return obj, first
 
 
 class Queue:
@@ -199,10 +220,11 @@ class Queue:
         jobInfo = {  # information about this job
             "jobId": str(os.getpid()),  # process id of this script
             "owner": getpass.getuser(),
-            "name": self.name or cmd[-1],
-            "command": " ".join(cmd),
+            "cmd": cmd,  # type: list[str]
+            "command": " ".join(cmd),  # type: str
             "directory": Path.cwd(),
         }
+        jobInfo["name"] = Formatter().format(self.name, **jobInfo)  # format name
 
         def updateStatus(priority, status, file=None):
             """Notify user of status change and optionally record in file"""
