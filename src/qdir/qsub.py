@@ -10,7 +10,7 @@ from qdir import Queue, default, parser
 
 dprefix = os.environ.get(
     "QDIR_DPREFIX",
-    os.environ.get("PBS_DPREFIX", "(#|@?(?i:rem ))(QDIR|PBS)"),
+    os.environ.get("PBS_DPREFIX", r"(#|@?(?i:rem ))\s*(QDIR|PBS)\s"),
 )  # regular expression prefix used to recognize optional file directives
 
 parser.description = __doc__
