@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-#QDIR --name directive
-#QDIR --interval 1
-#QDIR --output {name}.out
+# QDIR --name directive
+# QDIR --interval 1
+# QDIR --output {name}.out
 from time import asctime, sleep
 
 print(asctime(), "Starting dummy job")

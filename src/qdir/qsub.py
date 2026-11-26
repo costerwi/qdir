@@ -67,7 +67,7 @@ parser.add_argument(
 parser.add_argument(
     "args",
     nargs=argparse.REMAINDER,  # capture position arguments and remaining options
-    help="Arguments for cmd, if any."
+    help="Arguments for cmd, if any.",
 )
 
 
