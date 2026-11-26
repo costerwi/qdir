@@ -1,6 +1,7 @@
 #!/bin/env python3
 """Submit a job (command) to the qdir job queue"""
 
+import argparse
 import os
 import subprocess
 import sys
@@ -60,9 +61,13 @@ parser.add_argument(
 )
 parser.add_argument(
     "cmd",
-    nargs="+",
-    help="The command to enqueue plus any optional arguments. "
+    help="The command to enqueue. "
     "This command must be in your PATH or explicitly specified. ",
+)
+parser.add_argument(
+    "args",
+    nargs=argparse.REMAINDER,  # capture position arguments and remaining options
+    help="Arguments for cmd, if any."
 )
 
 
@@ -83,32 +88,27 @@ def parseArguments(argv: list[str]):
     # Parse commandline arguments to find cmd
     argvNamespace = parser.parse_args(argv)
 
-    # Scan cmd[0] for optional file directives
+    # Scan cmd for optional file directives
     directives = []
     dprefixRe = re.compile(dprefix)
-    commentRe = re.compile("(#|@?(?i:rem|echo))")
     try:
-        with open(argvNamespace.cmd[0]) as jobScript:
+        with open(argvNamespace.cmd) as jobScript:
             for line in jobScript:
                 m = dprefixRe.match(line)
                 if m:
                     directives.extend(shlex.split(line[m.end() :]))
-                elif len(line.strip()) == 0:
-                    continue  # ignore blank lines
-                elif commentRe.match(line):
-                    continue  # ignore non-directive comment lines
-                else:
-                    break  # otherwise stop processing
-    except OSError:
+    except (OSError, UnicodeError):
         pass
-    directives.append("cmd")
+    directives.append("cmd")  # a cmd is required for parse_known_args
     _, unknown = parser.parse_known_args(directives)
+    directives.pop()  # remove dummy cmd
 
     # Finally, parse the combined options with priority for argv
     options, _ = parser.parse_known_args(directives + argv)
 
     # The cmd may only come from argv
     options.cmd = argvNamespace.cmd
+    options.args = argvNamespace.args
 
     if not options.name and len(options.cmd) > 0:
         options.name = options.cmd[-1]  # default name
@@ -129,7 +129,7 @@ def qsub(argv):
         subprocess.Popen(cmd, start_new_session=True)  # re-run in background
     else:
         queue = Queue(**vars(options))
-        queue.enqueue(options.cmd)
+        queue.enqueue([options.cmd] + options.args)
 
 
 def main():
