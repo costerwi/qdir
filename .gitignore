@@ -1,2 +1,6 @@
+*.out
+*.swp
+__pycache__/
 dist/
 src/qdir.egg-info/
+uv.lock
