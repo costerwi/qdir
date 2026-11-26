@@ -50,10 +50,11 @@ parser.add_argument(
     "-v",
     "--verbose",
     type=int,
-    help="Verbosity level. "
+    help="Verbosity level, integer 0 thru 3 regulating amount of output from qdir commands. "
     f"Default is environment variable QDIR_VERBOSE or {default.verbose}",
     default=default.verbose,
 )
+parser.add_argument("--version", action="version", version=f"qdir {__version__}")
 
 qFileSuffix = os.environ.get("QDIR_SUFFIX", ".qdir")  # suffix for queue files
 
@@ -80,6 +81,8 @@ if os.name == "nt":
 
 
 class Queue:
+    """Main class for qdir job queue"""
+
     def __init__(self, **kwargs):
         """Create the queue, allowing parameters to override defaults"""
         for parameter, value in vars(default).items():

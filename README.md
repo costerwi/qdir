@@ -70,7 +70,7 @@ file whose name has the job Id appended to the end.
 Display command options with `qsub -h`
 
 ## Command line queue status
-Check status with the `qstat` command, for example:
+Check status of queued jobs with the `qstat` command, for example:
 ```bash
 qstat
 ```
@@ -96,14 +96,14 @@ possible to run the methods directly with some additional typing,
 such as `python3 -m qdir.qstat` to execute `qstat`
 
 ## Abaqus extras
-Submit Abaqus jobs as usual from the command line:
+Submit Abaqus jobs as usual from the command line, nothing special is required:
 ```bash
 abaqus job=whatever
 ```
 Internally this will invoke the `qdir_submit.py` module to create a job script
 and submit it to qdir.
 
-You may submit jobs within Abaqus CAE by selecting `qdir` as the Job's queue before submitting.
+You may also submit jobs within Abaqus CAE by selecting `qdir` as the Job's queue before submitting.
 You may check the queue status within CAE in the menu `Plug-ins > QDir Job Queue Monitor...`
 Click on a Job to see more detailed information.
 Right-click on a Job to open a popup menu allowing you to delete the Job.
