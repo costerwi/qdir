@@ -1,4 +1,10 @@
-"""Abaqus CAE plugin to interact with qdir Queue"""
+"""Abaqus CAE plugin to interact with qdir Queue
+
+OS environment variables may be used for customization:
+
+    QDIR_GUI_INTERVAL (default 2) seconds between job list refresh
+    QDIR_GUI_HEADINGS (default "time status name") job list headings
+"""
 
 from __future__ import print_function, with_statement
 
@@ -42,7 +48,11 @@ class QDirQueueMonitor(AFXDataDialog):
         FXMAPFUNC(self, SEL_COMMAND, self.ID_HELP, QDirQueueMonitor.getHelp)
         self.appendActionButton(self.DISMISS)
         self.updateTimer = None
-        self.headings = ("jobId", "status", "name")
+        userHeadings = os.environ.get("QDIR_GUI_HEADINGS", "time status name").split()
+        self.headings = userHeadings.copy()
+        for requiredHeading in ("name", "jobId"):
+            if not requiredHeading in self.headings:
+                self.headings.insert(0, requiredHeading)
         self.jobData = []  # active jobs
 
         sp = FXSplitter(self, LAYOUT_FILL_X | LAYOUT_FILL_Y | SPLITTER_VERTICAL)
@@ -61,16 +71,15 @@ class QDirQueueMonitor(AFXDataDialog):
         self.table.setLeadingRows(numRows=1)
         self.table.setLeadingColumns(numColumns=1)
         self.table.setLeadingRowLabels("\t".join([h.title() for h in self.headings]))
+        for c, heading in enumerate(self.headings):
+            if not heading in userHeadings:
+                # hide columns which were not requested by the user
+                self.table.setColumnWidth(column=1 + c, width=0)
         try:
-            c = self.headings.index("jobId")
-            self.table.setColumnWidth(column=1 + c, width=0)  # Hide the jobIds
-        except ValueError:
-            pass
-        try:
-            c = self.headings.index("status")
+            c = self.headings.index("time")
             self.table.setColumnWidthInChars(column=1 + c, numChars=30)
         except ValueError:
-            pass
+            pass  # skip if not found
         self.table.setStretchableColumn(
             len(self.headings)
         )  # Last column expands with dialog
@@ -78,7 +87,7 @@ class QDirQueueMonitor(AFXDataDialog):
         self.jobDetails = FXText(p=sp, opts=TEXT_READONLY | LAYOUT_FILL_Y)
         self.jobDetails.setVisRows(5)
         try:
-            self.interval = max(1, float(os.environ.get("QDIR_POLL_INTERVAL", "2")))
+            self.interval = max(0.1, float(os.environ.get("QDIR_GUI_INTERVAL", "2")))
         except ValueError:
             self.interval = 2
         FXMAPFUNC(self, SEL_TIMEOUT, self.ID_REFRESH, QDirQueueMonitor.updateTable)
