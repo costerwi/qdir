@@ -2,7 +2,7 @@
 
 OS environment variables may be used for customization:
 
-    QDIR_GUI_INTERVAL (default 2) seconds between job list refresh
+    QDIR_GUI_INTERVAL (default 2) whole number of seconds between job list refresh
     QDIR_GUI_HEADINGS (default "time status name") job list headings
 """
 
@@ -87,7 +87,7 @@ class QDirQueueMonitor(AFXDataDialog):
         self.jobDetails = FXText(p=sp, opts=TEXT_READONLY | LAYOUT_FILL_Y)
         self.jobDetails.setVisRows(5)
         try:
-            self.interval = max(0.1, float(os.environ.get("QDIR_GUI_INTERVAL", "2")))
+            self.interval = max(1, int(os.environ.get("QDIR_GUI_INTERVAL", "2")))
         except ValueError:
             self.interval = 2
         FXMAPFUNC(self, SEL_TIMEOUT, self.ID_REFRESH, QDirQueueMonitor.updateTable)
