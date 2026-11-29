@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # QDIR --name directive
-# QDIR --interval 1
+# QDIR --interval 0.1
 # QDIR --output {name}.out
 from time import asctime, sleep
 

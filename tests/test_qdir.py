@@ -30,6 +30,7 @@ def test_directive_parse():
     )
     jobs = json.loads(out.stdout)
     assert jobs[-1]["name"] == "directive"
+    sleep(1.1)
     subprocess.run(["qdel", "directive"], check=True)
 
 
@@ -44,6 +45,7 @@ def test_arg_parse():
     )
     jobs = json.loads(out.stdout)
     assert jobs[-1]["name"] == "argName"
+    sleep(1.1)
     subprocess.run(["qdel", "argName"], check=True)
 
 
@@ -58,6 +60,7 @@ def test_name_format():
     )
     jobs = json.loads(out.stdout)
     assert jobs[-1]["name"] == "lastArg"
+    sleep(1.1)
     subprocess.run(["qdel", "lastArg"], check=True)
 
 
@@ -72,6 +75,7 @@ def test_remainder():
     )
     jobs = json.loads(out.stdout)
     assert jobs[-1]["name"] == "skip"
+    sleep(1.1)
     subprocess.run(["qdel", "skip"], check=True)
 
 
@@ -84,18 +88,23 @@ def test_queue():
         ["qstat", "--json"], capture_output=True, text=True, check=True
     )
     jobs = json.loads(out.stdout)
-    assert len(jobs) == 3  # all jobs were queued
-    assert "Started" in jobs[0]["status"], "First job has not started"
-    assert all("Queued" in i["status"] for i in jobs[1:]), (
-        "Remaining jobs are not queued"
-    )
+    assert len(jobs) == 3, "Three jobs should be queued"
+    job = jobs[0]
+    assert job["name"] == "one", "First job should be at top of queue"
+    assert "Started" in job["status"], "First job should have started"
+    job = jobs[1]
+    assert job["name"] == "two", "Second job should be second in queue"
+    assert "Queued" in job["status"], "Second job should have queued status"
+    job = jobs[2]
+    assert job["name"] == "three", "Third job should be third in queue"
+    assert "Queued" in job["status"], "Third job should have queued status"
     subprocess.run(["qdel", "two"], check=True)  # dequeue job "two"
     out = subprocess.run(
         ["qstat", "--json"], capture_output=True, text=True, check=True
     )
     jobs = json.loads(out.stdout)
     assert len(jobs) == 2
-    sleep(3)  # wait long enough for "one" to complete and "three" to begin
+    sleep(3.0)  # wait long enough for "one" to complete and "three" to begin
     with open("one.out") as outfile:
         lines = outfile.readlines()
         assert 2 == len(lines)
@@ -105,8 +114,9 @@ def test_queue():
     )
     jobs = json.loads(out.stdout)
     assert len(jobs) == 1, "First job should have finished"
-    assert jobs[0]["name"] == "three", "Third job should be at top of queue"
-    assert "Started" in jobs[0]["status"], "Third job has not started"
+    job = jobs[0]
+    assert job["name"] == "three", "Third job should be at top of queue"
+    assert "Started" in job["status"], "Third job should have started"
     subprocess.run(["qdel", "three"], check=True)  # terminate job "three"
     out = subprocess.run(
         ["qstat", "--json"], capture_output=True, text=True, check=True

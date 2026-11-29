@@ -211,8 +211,8 @@ class Queue:
             raise SyntaxError("Missing cmd")
         if self.verbose >= 1 and not shutil.which(cmd[0]):
             print(f"WARNING: {cmd[0]} is not in PATH", file=sys.stderr)
-        if not self.interval > 0:
-            self.interval = 1
+        if self.interval <= 0:
+            self.interval = 0.1  # special case
 
         startTime = perf_counter()  # time job was enqueued
         job = None  # subprocess running the cmd, if any

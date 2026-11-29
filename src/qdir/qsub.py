@@ -23,13 +23,13 @@ parser.add_argument(
     default=default.name,
 )
 try:
-    default.interval = max(1, int(os.environ.get("QDIR_POLL_INTERVAL", "5")))
+    default.interval = max(0, float(os.environ.get("QDIR_POLL_INTERVAL", "2")))
 except ValueError:
-    default.interval = 5
+    default.interval = 2
 parser.add_argument(
     "-c",
     "--interval",
-    type=int,
+    type=float,
     help="Polling interval in seconds. "
     f"Default is environment variable QDIR_POLL_INTERVAL or {default.interval}",
     default=default.interval,
