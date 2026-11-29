@@ -139,13 +139,14 @@ class QDirQueueMonitor(AFXDataDialog):
     def updateTable(self, *args):
         """Update manager with list of currently queued jobs"""
         row = self.table.getCurrentRow()
-        selected = None
+        currentJobId = None
+        selectedJobIds = set()
+        jobIdIndex = self.headings.index("jobId")
         if row > 0:
-            try:
-                c = self.headings.index("jobId")
-                selected = self.table.getItemText(row, column=1 + c)
-            except ValueError:
-                pass
+            currentJobId = self.table.getItemText(row, column=1 + jobIdIndex)
+        for row in range(1, self.table.getNumRows()):
+            if self.table.isRowSelected(row):
+                selectedJobIds.add(self.table.getItemText(row, column=1 + jobIdIndex))
         self.qstat()
         diff = len(self.jobData) + 1 - self.table.getNumRows()
         if diff < 0:
@@ -168,7 +169,12 @@ class QDirQueueMonitor(AFXDataDialog):
                     column=column,
                     valueText=a(jobInfo.get(heading, "")),
                 )
-            if jobInfo["jobId"] == selected or (selected is None and row == 1):
+            if jobInfo["jobId"] in selectedJobIds:
+                self.table.selectRow(row)
+            else:
+                self.table.deselectRow(row)
+            if jobInfo["jobId"] == currentJobId or (currentJobId is None and row == 1):
+                self.table.setCurrentItem(row, 1)  # set current row
                 jobDetails = self.detailedText(jobInfo)
         self.jobDetails.setText(a(jobDetails))
         self.updateTimer = getAFXApp().addTimeout(
