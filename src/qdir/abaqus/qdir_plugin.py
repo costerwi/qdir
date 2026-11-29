@@ -185,22 +185,19 @@ class QDirQueueMonitor(AFXDataDialog):
 
     def onDelete(self, sender, sel, ptr):
         """Dequeue jobs for selected table rows"""
-        try:
-            c = self.headings.index("jobId")
-        except ValueError:
-            return  # missing jobId
-        cmd = ["python3", "-m", "qdir.qdel"]
-        cmd.extend(
-            self.table.getItemText(row, column=1 + c)
-            for row in range(1, self.table.getNumRows())
-            if self.table.isRowSelected(row)
+        jobIdIndex = self.headings.index("jobId")
+        nameIndex = self.headings.index("name")
+        jobList = []
+        nameList = []
+        for row in range(1, self.table.getNumRows()):
+            if self.table.isRowSelected(row):
+                jobList.append(self.table.getItemText(row, column=1 + jobIdIndex))
+                nameList.append(self.table.getItemText(row, column=1 + nameIndex))
+        sendCommand(
+            "qdir_submit.dequeueCAEJobs(jobList={!r}, nameList={!r})".format(
+                jobList, nameList
+            )
         )
-        if len(cmd) > 1:
-            self.jobDetails.setText("")
-            env = os.environ.copy()
-            env["PYTHONPATH"] = ""  # remove Abaqus modified PYTHONPATH
-            process = Popen(cmd, env=env)
-            process.wait()
 
     def submitAll(self, sender, sel, ptr):
         """Submit all CAE jobs"""
