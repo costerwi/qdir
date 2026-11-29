@@ -93,7 +93,8 @@ Also, deleting a job's status file will terminate or remove the job from queue.
 ## Usage without script directory in PATH
 The `qsub`, `qstat`, and `qdel` scripts are shortcuts to call python3 methods.
 These scripts will not be available at the command line if
-the directory where pip installed them is not in the PATH.
+the directory where pip installed them is not in the PATH
+(check with `python3 -m qdir`).
 It's most convenient to add this directory to the PATH but it is also
 possible to run the methods directly with some additional typing,
 such as `python3 -m qdir.qstat` to execute `qstat`
@@ -117,10 +118,11 @@ system environment variables, or directives within the job script itself.
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| -N *NAME*, --name *NAME*  | Name for the job. | environment variable `QDIR_JOBNAME` or `{cmd[0]}` (the command itself) |
+| -N *NAME*, --name *NAME*  | Name for the job. For example, `-N Job-1` | environment variable `QDIR_JOBNAME` or `{cmd[0]}` (the command itself) |
 | -q *QUEUE*, --queue *QUEUE* | Directory to store the queue files. | environment variable `QDIR_QUEUE` or `/tmp` on Linux |
-| -c *INTERVAL*, --interval *INTERVAL* | Polling interval in seconds. | environment variable `QDIR_POLL_INTERVAL` or 2 |
-| -i *INFO*, --info *INFO*  | Specify the format of information about jobs in queue | environment variable `QDIR_INFO` or `{jobId:8} {owner:12} {time:25} {status:8} {name}` |
+| -c *INTERVAL*, --interval *INTERVAL* | Polling interval in seconds. For example, `-c 2.5` | environment variable `QDIR_POLL_INTERVAL` or 2 |
+| --affinity *AFFINITY* | Optionally specify the list of cpu cores the cmd is allowed to run on. This can be used, for example, to increase performance by avoiding efficiency cores. For example: `--affinity 0,1,2,3` if the first 4 cores are high performance. If the list contains spaces then it must be enclosed by " quotes to prevent errors. | environment variable `QDIR_AFFINITY` or no specific affinity |
+| -i *INFO*, --info *INFO*  | Specify the format of information about jobs in queue | environment variable `QDIR_INFO` or `"{jobId:8} {owner:12} {time:25} {status:8} {name}"` |
 | -o *OUTPUT*, --output *OUTPUT* | File name for combined stdout and stderr. | environment variable `QDIR_LOGNAME` or `{name}._{jobId}`
-| -s *STATUS*, --status *STATUS* | Specify the format of job status messages output to terminal. | environment variable `QDIR_STATUS` or `{jobId} {name} {status} after {duration}`
-| -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level to an integer 0 thru 3 regulating the amount of output from qdir commands. | environment variable `QDIR_VERBOSE` or 2 |
+| -s *STATUS*, --status *STATUS* | Specify the format of job status messages output to terminal. | environment variable `QDIR_STATUS` or `"{jobId} {name} {status} after {duration}"`
+| -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level to an integer 0 thru 3 regulating the amount of output from qdir commands. For example, `-v 3` for more information | environment variable `QDIR_VERBOSE` or 2 |
