@@ -122,11 +122,11 @@ def parseArguments(argv: list[str]):
     return options
 
 
-def qsub(argv):
+def qsub(argv: list[str]):
     """Enqueue a new command"""
-    options = parseArguments(argv[1:])
+    options = parseArguments(argv)
     if not options.foreground:
-        cmd = [sys.executable, "-m", "qdir.qsub", "-f"] + argv[1:]
+        cmd = [sys.executable, "-m", "qdir.qsub", "-f"] + argv
         subprocess.Popen(cmd, start_new_session=True)  # re-run in background
     else:
         queue = Queue(**vars(options))
@@ -134,7 +134,7 @@ def qsub(argv):
 
 
 def main():
-    qsub(sys.argv)
+    qsub(sys.argv[1:])
 
 
 if __name__ == "__main__":

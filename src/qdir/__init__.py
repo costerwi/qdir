@@ -19,9 +19,10 @@ in order to coordinate sequential execution among all users.
 """
 
 __author__ = "Carl Osterwisch"
-__version__ = "1.1.1"
+__version__ = "1.2.0rc1"
 __url__ = "https://github.com/costerwi/qdir/"
 
+import json
 import os
 import signal
 import string
@@ -32,6 +33,7 @@ from pathlib import Path
 from tempfile import gettempdir
 from time import asctime, perf_counter, sleep
 
+import psutil
 from filelock import FileLock
 
 default = Namespace
@@ -51,34 +53,13 @@ parser.add_argument(
     "-v",
     "--verbose",
     type=int,
-    help="Verbosity level, integer 0 thru 3 regulating amount of output from qdir commands. "
+    help="Verbosity level, integer 0 thru 3 regulating amount of status output from qdir commands. "
     f"Default is environment variable QDIR_VERBOSE or {default.verbose}",
     default=default.verbose,
 )
 parser.add_argument("--version", action="version", version=f"qdir {__version__}")
 
 qFileSuffix = os.environ.get("QDIR_SUFFIX", ".qdir")  # suffix for queue files
-
-
-if os.name == "nt":
-
-    def winOwner(self) -> str:
-        "Return name of the WindowsPath owner"
-        try:
-            import win32security
-        except ImportError:
-            return "unknown"
-        sd = win32security.GetFileSecurity(
-            str(self), win32security.OWNER_SECURITY_INFORMATION
-        )
-        owner_sid = sd.GetSecurityDescriptorOwner()
-        name, _domain, _type = win32security.LookupAccountSid(None, owner_sid)
-        return name
-
-    try:
-        _ = Path(".").owner()  # test if Path has owner method
-    except NotImplementedError:
-        Path.owner = winOwner  # monkey patch if needed
 
 
 class Formatter(string.Formatter):
@@ -101,6 +82,44 @@ class Formatter(string.Formatter):
         return obj, first
 
 
+class JobProcess(psutil.Process):
+    """Class to contain process information about a running job"""
+
+    def __init__(self, qFilePath: Path):
+        super().__init__(pid=int(qFilePath.stem))
+        self.qFilePath = qFilePath
+        self.jobInfo = {
+            "jobId": str(self.pid),
+            "name": "Unknown",
+        }
+        # Retrieve some information from the Process
+        pAttrs = self.as_dict(attrs=["username", "create_time", "cmdline", "cwd"])
+        self.jobInfo["owner"] = pAttrs.get("username", "Unknown")
+        self.jobInfo["create_time"] = pAttrs.get("create_time", 0)
+        self.jobInfo["cmd"] = pAttrs.get("cmdline", [])  # includes qsub and its options
+        self.jobInfo["directory"] = pAttrs.get("cwd", "Unknown")
+        # Retrieve accurate information from the qFilePath, if possible
+        try:
+            with qFilePath.open() as qFile:
+                self.jobInfo.update(json.load(qFile))
+        except FileNotFoundError:
+            raise psutil.NoSuchProcess(self.pid)
+        except (PermissionError, json.JSONDecodeError):
+            pass  # keep values from the Process
+        if 0.1 < abs(
+            self.create_time() - self.jobInfo.get("create_time", self.create_time())
+        ):
+            # Same pid but different create_time
+            raise psutil.NoSuchProcess(self.pid)
+
+    def dequeue(self):
+        """Delete qFile to abort job"""
+        self.qFilePath.unlink(missing_ok=True)
+        if os.name == "posix":
+            # On Linux the SIGTERM signal has immediate effect
+            self.terminate()
+
+
 class Queue:
     """Main class for qdir job queue"""
 
@@ -113,98 +132,25 @@ class Queue:
         if not os.access(self.queue, os.W_OK):
             raise PermissionError(f"The QDIR directory {self.queue} is not writable")
 
-    def getQueuedJobs(self) -> list[Path]:
-        """Return a list of qFilePath for currently queued jobs, sorted oldest to newest."""
-
-        queuedJobs = [filePath for filePath in self.queue.glob("*" + qFileSuffix)]
-        if len(queuedJobs) == 0:
-            return queuedJobs  # easy answer
-
-        # Collecct a set of active process ids
-        if os.name == "nt":
-            import win32process
-
-            processIds = {str(pid) for pid in win32process.EnumProcesses()}
-        else:
-            procPath = Path("/proc")
-            if procPath.is_dir():
-                processIds = {p.stem for p in procPath.iterdir() if p.stem.isnumeric()}
-            else:
-                c = subprocess.run(
-                    ["pgrep", "y"], stdout=subprocess.PIPE, text=True, check=True
-                )
-                processIds = {pid for pid in c.stdout.strip().split()}
-
-        def is_qFile(path):
-            """Verify the path is an active job file with a matching process id"""
-            if not path.stem.isnumeric():
-                return False  # file name must be an integer
-            if not (path.is_file()):
-                return False  # path must represent a file
-            if path.stem in processIds:
-                return True  # file name must match a running process number
-
-            # Otherwise, the process may have died or the computer was rebooted with
-            # this job in the queue. This orphaned qFile may be removed.
-            print(
-                "Removing orphaned queue file",
-                self.info.format(**self.getJobInfo(path)),
-                file=sys.stderr,
-            )
+    def getQueuedJobs(self) -> list[JobProcess]:
+        """Yield Process for currently queued jobs, sorted oldest to newest."""
+        queuedJobs = []
+        for filePath in self.queue.glob(
+            "*" + qFileSuffix
+        ):  # loop over potential qFiles
+            if not filePath.stem.isnumeric():
+                continue
+            if not filePath.is_file():
+                continue
             try:
-                path.unlink(missing_ok=True)
-            except OSError as e:
-                print(e, file=sys.stderr)
-
-        # Filter valid qFiles
-        queuedJobs = [filePath for filePath in queuedJobs if is_qFile(filePath)]
-        return sorted(queuedJobs, key=lambda qFilePath: qFilePath.stat().st_mtime)
-
-    def getJobInfo(self, qFilePath: Path) -> dict:
-        """Return information about the job specified in qFilePath"""
-        jobInfo = {
-            "jobId": qFilePath.stem,
-            "owner": qFilePath.owner(),
-            "name": "",
-            "command": "",
-            "directory": "",
-            "behind": "",
-            "status": "",
-            "history": [],  # list[str]
-        }
-        try:
-            with qFilePath.open() as qFile:
-                for line in qFile:
-                    keyValue = line.strip().split("\t", 2)
-                    if len(keyValue) == 2:
-                        jobInfo.update([keyValue])
-                    else:
-                        status = keyValue[0]
-                        jobInfo["history"].append(status)
-                        jobInfo["status"] = status  # latest update
-        except OSError as e:
-            status = repr(e)
-            jobInfo["history"].append(status)
-            jobInfo["status"] = status
-        return jobInfo
-
-    def dequeue(self, qFilePath: Path):
-        """Remove a job from the queue"""
-        assert qFilePath.parent == self.queue
-        assert qFilePath.suffix == qFileSuffix
-        assert qFilePath.stem.isnumeric()
-        # Removing qFile will dequeue the job but the effect is delayed by polling interval
-        qFilePath.unlink(missing_ok=True)
-        if os.name == "posix":
-            # On Linux the SIGTERM signal has immediate effect
-            try:
-                os.kill(int(qFilePath.stem), signal.SIGTERM)
-            except OSError:  # no such process
-                pass
+                queuedJobs.append(JobProcess(filePath))
+            except psutil.NoSuchProcess:
+                # Remove orphaned qFile
+                filePath.unlink(missing_ok=True)
+        return sorted(queuedJobs, key=lambda job: job.jobInfo.get("create_time"))
 
     def enqueue(self, cmd: list[str]):
         """Wait in queue until prior jobs finish, then run cmd"""
-        import getpass
         import shutil
 
         if len(cmd) < 1:
@@ -215,105 +161,97 @@ class Queue:
             self.interval = 0.1  # special case
 
         startTime = perf_counter()  # time job was enqueued
-        job = None  # subprocess running the cmd, if any
+        cmdProcess = None  # Process running the cmd, if any
 
-        jobInfo = {  # information about this job
-            "jobId": str(os.getpid()),  # process id of this script
-            "owner": getpass.getuser(),
-            "cmd": cmd,  # type: list[str]
-            "command": " ".join(cmd),  # type: str
-            "directory": Path.cwd(),
-        }
+        p = psutil.Process()
+        with p.oneshot():
+            jobInfo = {  # information about this job
+                "jobId": str(p.pid),  # process id of this script
+                "name": "",
+                "owner": p.username(),
+                "create_time": p.create_time(),
+                "cmd": cmd,  # type: list[str]
+                "directory": p.cwd(),
+                "affinity": self.affinity,
+            }
         jobInfo["name"] = Formatter().format(self.name, **jobInfo)  # format name
 
-        def updateStatus(priority, status, file=None):
-            """Notify user of status change and optionally record in file"""
+        def updateStatus(priority, status, save=True):
+            """Notify user of status change and optionally save in qFile"""
             jobInfo["status"] = status
             jobInfo["time"] = asctime()
             jobInfo["duration"] = humanDuration(perf_counter() - startTime)
+            jobInfo.setdefault("history", []).append(
+                "{time} {status}".format(**jobInfo)
+            )
             if self.verbose >= priority:
                 # Echo status to the terminal
-                print(self.status.format(**jobInfo))
-            if file is not None:
-                # Record status history in specified qFile
-                print("{time} {status}".format(**jobInfo), file=file)
+                print(Formatter().format(self.status, **jobInfo))
+            if save:
+                with qFilePath.open("w") as qFile:
+                    json.dump(jobInfo, qFile)
 
         qFilePath = (self.queue / jobInfo["jobId"]).with_suffix(qFileSuffix)
+        os.environ["QDIR_FILE"] = str(qFilePath)  # will be exported to cmd
         lock = FileLock(self.queue / "qdir.lock")  # prevent previousJobs race
         with lock.acquire(timeout=5):
             previousJobs = self.getQueuedJobs()
-            jobInfo["behind"] = " ".join([job.stem for job in previousJobs])
-            with qFilePath.open("w") as qFile:
-                os.environ["QDIR_FILE"] = qFile.name  # will be exported to cmd
-                # Initialize qFile contents
-                for key in "name", "command", "directory", "behind":
-                    value = jobInfo.get(key)
-                    if value:
-                        print(key, value, sep="\t", file=qFile)
-                updateStatus(priority=2, status="Queued", file=qFile)
+            jobInfo["behind"] = [job.jobInfo["jobId"] for job in previousJobs]
+            updateStatus(priority=2, status="Queued")
 
-        def terminateJob(sig=None, frame=None):
-            """Terminate this job if running or dequeue if not"""
-            nonlocal job
+        def terminateCmd(sig=None, frame=None):
+            """Terminate the cmd if running or dequeue this job if not"""
+            nonlocal cmdProcess
             result = ""
             qFilePath.unlink(missing_ok=True)  # remove its qFile
-            if job is None:
+            if cmdProcess is None:
                 # removed from the queue before starting
                 result = ".. Dequeued"
-            elif hasattr(job, "pid"):  # job is or was running
-                if job.poll() is None:
-                    # job is still running
+            elif hasattr(cmdProcess, "pid"):  # cmdProcess is or was running
+                if cmdProcess.poll() is None:
+                    # cmdProcess is still running
                     if self.verbose >= 2:
                         result = ".. Killed"
                     if os.name == "nt":
-                        job.send_signal(signal.CTRL_BREAK_EVENT)
+                        cmdProcess.send_signal(signal.CTRL_BREAK_EVENT)
                     else:
                         # pass SIGTERM signal to all child processes in this process group
-                        os.killpg(os.getpgid(job.pid), signal.SIGTERM)
+                        os.killpg(os.getpgid(cmdProcess.pid), signal.SIGTERM)
                 elif self.verbose >= 1:
-                    # job is no longer running; check returncode
-                    if job.returncode <= 0:
+                    # cmdProcess is no longer running; check returncode
+                    if cmdProcess.returncode <= 0:
                         result = "** Done"
                     else:
                         result = "-- Error"
             if result:
-                updateStatus(priority=2, status=result)
-                job = result  # prevent this from duplicate reporting
+                updateStatus(priority=2, status=result, save=False)
+                cmdProcess = result  # prevent this from duplicate reporting
 
         signal.signal(
-            signal.SIGTERM, terminateJob
-        )  # catch termination signal (ignored on Windows)
+            signal.SIGTERM, terminateCmd
+        )  # catch termination signal (unfortunately ignored on Windows)
 
         # Wait for all previousJobs to complete
         previousJobs.reverse()  # check newest jobs first
         while qFilePath.exists() and any(
-            otherFile.exists() for otherFile in previousJobs
+            previousJob.is_running() for previousJob in previousJobs
         ):
             sleep(self.interval)
 
         # Launch the cmd only if this job's qFile still exists
         if qFilePath.exists():
-            try:
-                # Append the job starting status to qFile
-                stat = qFilePath.stat()
-                with qFilePath.open("a") as qFile:
-                    print(
-                        "Waited in queue",
-                        humanDuration(perf_counter() - startTime),
-                        file=qFile,
-                    )
-                    updateStatus(priority=3, status="Started", file=qFile)
-                # Keep mtime unchanged so the job files sort correctly
-                os.utime(qFilePath, (stat.st_atime, stat.st_mtime))
-            except OSError:
-                pass  # ignore status update exceptions
-            logFilePath = Path(self.output.format(**jobInfo))
+            logFilePath = Path(Formatter().format(self.output, **jobInfo))
+            jobInfo["output"] = str(logFilePath)
+            jobInfo["history"].append(
+                f"Waited in queue {humanDuration(perf_counter() - startTime)}"
+            )
+            updateStatus(priority=3, status="Started")
             with logFilePath.open("w") as logFile:
                 opts = {}
                 if os.name == "nt":
                     opts["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
                 try:
-                    job = subprocess.Popen(
+                    cmdProcess = psutil.Popen(
                         cmd,
                         shell=False,
                         start_new_session=True,
@@ -322,14 +260,14 @@ class Queue:
                         stderr=subprocess.STDOUT,
                         **opts,
                     )
-                    startTime = perf_counter()  # reset to time job started running
-                    while qFilePath.exists() and job.poll() is None:
-                        # job is still running
+                    startTime = perf_counter()  # reset to time cmd started running
+                    while qFilePath.exists() and cmdProcess.poll() is None:
+                        # cmd is still running
                         sleep(self.interval)
                 except OSError as e:
                     print(e, file=logFile)
 
-        terminateJob()  # Clean up at the end
+        terminateCmd()  # Clean up at the end
 
 
 def humanDuration(seconds: float) -> str:
