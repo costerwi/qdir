@@ -183,5 +183,5 @@ class QDirQueue(Queue):
         scriptName = self.createJobScript(options, env)
         cmd = "python3 -m qdir.qsub {!r}".format(scriptName)
         localenv = env.copy()
-        localenv["PYTHONPATH"] = ""  # remove Abaqus modified PYTHONPATH
+        del localenv["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
         return self.spawn(cmd, localenv, options.get("verbose", 0))

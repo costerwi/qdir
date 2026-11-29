@@ -97,7 +97,7 @@ class QDirQueueMonitor(AFXDataDialog):
         self.jobData = []
         cmd = ["python3", "-m", "qdir.qstat", "--json"]
         env = os.environ.copy()
-        env["PYTHONPATH"] = ""  # remove Abaqus modified PYTHONPATH
+        del env["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
         try:
             process = Popen(cmd, stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = process.communicate()
