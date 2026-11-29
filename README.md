@@ -10,12 +10,14 @@ monitor the current job list and remove specific jobs as necessary.
 (see [usage](#usage) below)
 
 The queue operates by maintaining a directory of small job status files.
-When a new job is added, it creates its own status file and then
-waits for all preceding files to clear before running its command.
-By default, jobs check every 5 seconds for their turn to run.
-Once a job finishes, it deletes its status file, allowing the next one to start.
+When a new job is added, it identifies preceeding jobs by their status files
+and then creates its own file.
+Each job waits for all preceding jobs to finish before running its command.
+By default, jobs check every 2 seconds for their turn to run.
+Once a job finishes, it deletes its status file.
 
-The queue directory may be set to a shared location on multi-user systems
+The queue directory where status files are stored may be set to a
+shared location on multi-user systems
 (`/tmp` by default in Linux)
 in order to coordinate sequential execution among all users.
 
@@ -34,7 +36,8 @@ If there is a warning that the script directory is not in the PATH then
 it must be added in order to use the command line tools.
 Otherwise, [see below without modifying PATH](#usage-without-script-directory-in-path).
 
-Check the installation with `python3 -m qdir`
+Check the installation with `python3 -m qdir` which will find the location of the
+command scripts and check if they are in your PATH.
 
 ## Abaqus Finite Element Analysis (FEA) extras
 The package includes additional files to help Abaqus users submit and monitor the qdir job queue.

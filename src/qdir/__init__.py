@@ -9,10 +9,11 @@ You can add jobs to the queue at any time,
 monitor the current job list and remove specific jobs as necessary.
 
 The queue operates by maintaining a directory of small job status files.
-When a new job is added, it creates its own status file and then
-waits for all preceding files to clear before running its command.
-By default, jobs check every 5 seconds for their turn to run.
-Once a job finishes, it deletes its status file, allowing the next one to start.
+When a new job is added, it identifies preceeding jobs by their status files
+and then creates its own file.
+Each job waits for all preceding jobs to finish before running its command.
+By default, jobs check every 2 seconds for their turn to run.
+Once a job finishes, it deletes its status file.
 
 The queue directory may be set to a shared location on multi-user systems
 in order to coordinate sequential execution among all users.
