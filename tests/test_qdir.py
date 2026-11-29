@@ -1,3 +1,9 @@
+"""Test methods for the qdir job queue
+
+Execute with:
+    python pytest
+"""
+
 import json
 import subprocess
 from pathlib import Path
@@ -90,14 +96,14 @@ def test_queue():
     jobs = json.loads(out.stdout)
     assert len(jobs) == 3, "Three jobs should be queued"
     job = jobs[0]
-    assert job["name"] == "one", "First job should be at top of queue"
-    assert "Started" in job["status"], "First job should have started"
+    assert job["name"] == "one", "Job one should be at top of queue"
+    assert "Started" in job["status"], "Job one should have started"
     job = jobs[1]
-    assert job["name"] == "two", "Second job should be second in queue"
-    assert "Queued" in job["status"], "Second job should have queued status"
+    assert job["name"] == "two", "Job two should be second in queue"
+    assert "Queued" in job["status"], "Job two should have queued status"
     job = jobs[2]
-    assert job["name"] == "three", "Third job should be third in queue"
-    assert "Queued" in job["status"], "Third job should have queued status"
+    assert job["name"] == "three", "Job three should be third in queue"
+    assert "Queued" in job["status"], "Job three should have queued status"
     subprocess.run(["qdel", "two"], check=True)  # dequeue job "two"
     out = subprocess.run(
         ["qstat", "--json"], capture_output=True, text=True, check=True
@@ -113,9 +119,9 @@ def test_queue():
         ["qstat", "--json"], capture_output=True, text=True, check=True
     )
     jobs = json.loads(out.stdout)
-    assert len(jobs) == 1, "First job should have finished"
+    assert len(jobs) == 1, "Job one should have finished"
     job = jobs[0]
-    assert job["name"] == "three", "Third job should be at top of queue"
+    assert job["name"] == "three", "Job three should be at top of queue"
     assert "Started" in job["status"], "Third job should have started"
     subprocess.run(["qdel", "three"], check=True)  # terminate job "three"
     out = subprocess.run(
