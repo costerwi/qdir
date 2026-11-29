@@ -117,10 +117,10 @@ system environment variables, or directives within the job script itself.
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| -N *NAME*, --name *NAME*  | Name for the job. | The last argument of the command |
+| -N *NAME*, --name *NAME*  | Name for the job. | environment variable `QDIR_JOBNAME` or `{cmd[0]}` (the command itself) |
 | -q *QUEUE*, --queue *QUEUE* | Directory to store the queue files. | environment variable `QDIR_QUEUE` or `/tmp` on Linux |
-| -c *INTERVAL*, --interval *INTERVAL* | Polling interval in seconds. | environment variable `QDIR_POLL_INTERVAL` or 5 |
-| -i *INFO*, --info *INFO*  | Specify the format of information about jobs in queue | environment variable `QDIR_INFO` or `{jobId:8} {owner:12} {status:35} {name}` |
+| -c *INTERVAL*, --interval *INTERVAL* | Polling interval in seconds. | environment variable `QDIR_POLL_INTERVAL` or 2 |
+| -i *INFO*, --info *INFO*  | Specify the format of information about jobs in queue | environment variable `QDIR_INFO` or `{jobId:8} {owner:12} {time:25} {status:8} {name}` |
 | -o *OUTPUT*, --output *OUTPUT* | File name for combined stdout and stderr. | environment variable `QDIR_LOGNAME` or `{name}._{jobId}`
 | -s *STATUS*, --status *STATUS* | Specify the format of job status messages output to terminal. | environment variable `QDIR_STATUS` or `{jobId} {name} {status} after {duration}`
-| -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level. | environment variable `QDIR_VERBOSE` or 2 |
+| -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level to an integer 0 thru 3 regulating the amount of output from qdir commands. | environment variable `QDIR_VERBOSE` or 2 |

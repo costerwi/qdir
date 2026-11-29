@@ -54,7 +54,7 @@ parser.add_argument(
     "-v",
     "--verbose",
     type=int,
-    help="Verbosity level, integer 0 thru 3 regulating amount of status output from qdir commands. "
+    help="Verbosity level, integer 0 thru 3 regulating the amount of output from qdir commands. "
     f"Default is environment variable QDIR_VERBOSE or {default.verbose}",
     default=default.verbose,
 )
