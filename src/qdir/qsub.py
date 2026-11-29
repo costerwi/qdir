@@ -15,6 +15,17 @@ dprefix = os.environ.get(
 
 parser.prog = "qsub"
 parser.description = __doc__
+
+default.affinity = os.environ.get("QDIR_AFFINITY", "")
+parser.add_argument(
+    "--affinity",
+    help="Optionally specify the list of cpu cores the cmd is allowed to run on. "
+    "This can be used, for example, to increase performance by avoiding efficiency cores. "
+    "For example: --affinity 0,1,2,3 if the first 4 cores are high performance. "
+    'If the list contains spaces then it must be enclosed by " quotes to prevent errors. '
+    "Default is environment variable QDIR_AFFINITY or no specific affinity",
+    default=default.affinity,
+)
 default.name = os.environ.get("QDIR_JOBNAME", "{cmd[0]}")
 parser.add_argument(
     "-N",
@@ -111,8 +122,15 @@ def parseArguments(argv: list[str]):
     options.cmd = argvNamespace.cmd
     options.args = argvNamespace.args
 
-    if not options.name and len(options.cmd) > 0:
-        options.name = options.cmd[-1]  # default name
+    # Convert affinity string to list of integers
+    options.affinity = [
+        int(core)
+        for core in options.affinity.translate(
+            # cpu numbers may be separated by , ; or space
+            str.maketrans(",;", "  ", "[]()")
+        ).split()
+    ]
+
     if unknown and options.verbose >= 2:
         print("WARNING: Unknown file directives", *unknown, file=sys.stderr)
     if options.verbose >= 5:

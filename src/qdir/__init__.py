@@ -260,6 +260,7 @@ class Queue:
                         stderr=subprocess.STDOUT,
                         **opts,
                     )
+                    cmdProcess.cpu_affinity(self.affinity)
                     startTime = perf_counter()  # reset to time cmd started running
                     while qFilePath.exists() and cmdProcess.poll() is None:
                         # cmd is still running
