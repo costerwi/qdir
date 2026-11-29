@@ -13,6 +13,7 @@ dprefix = os.environ.get(
     os.environ.get("PBS_DPREFIX", r"(#|@?(?i:rem ))\s*(QDIR|PBS)\s"),
 )  # regular expression prefix used to recognize optional file directives
 
+parser.prog = "qsub"
 parser.description = __doc__
 default.name = os.environ.get("QDIR_JOBNAME", "{cmd[0]}")
 parser.add_argument(

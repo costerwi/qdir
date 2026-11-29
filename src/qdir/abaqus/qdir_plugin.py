@@ -78,9 +78,9 @@ class QDirQueueMonitor(AFXDataDialog):
         self.jobDetails = FXText(p=sp, opts=TEXT_READONLY | LAYOUT_FILL_Y)
         self.jobDetails.setVisRows(5)
         try:
-            self.interval = max(1, int(os.environ.get("QDIR_POLL_INTERVAL", "5")))
+            self.interval = max(1, float(os.environ.get("QDIR_POLL_INTERVAL", "2")))
         except ValueError:
-            self.interval = 5
+            self.interval = 2
         FXMAPFUNC(self, SEL_TIMEOUT, self.ID_REFRESH, QDirQueueMonitor.updateTable)
 
     def qstat(self):

@@ -5,6 +5,7 @@ import sys
 
 from qdir import Queue, parser
 
+parser.prog = "qdel"
 parser.description = __doc__
 parser.add_argument(
     "job", nargs="+", help="The list of job Ids or job names to dequeue."

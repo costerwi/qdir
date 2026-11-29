@@ -7,6 +7,7 @@ import sys
 
 from qdir import Queue, default, parser
 
+parser.prog = "qstat"
 parser.description = __doc__
 parser.add_argument(
     "-f",
