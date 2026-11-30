@@ -1,6 +1,7 @@
 #!/bin/env python3
 """Submit a job (command) to the qdir job queue"""
 
+import argparse
 import os
 import subprocess
 import sys
@@ -9,25 +10,38 @@ from qdir import Queue, default, parser
 
 dprefix = os.environ.get(
     "QDIR_DPREFIX",
-    os.environ.get("PBS_DPREFIX", "(#|@?(?i:rem ))(QDIR|PBS)"),
+    os.environ.get("PBS_DPREFIX", r"(#|@?(?i:rem ))\s*(QDIR|PBS)\s"),
 )  # regular expression prefix used to recognize optional file directives
 
+parser.prog = "qsub"
 parser.description = __doc__
-default.name = os.environ.get("PBS_JOBNAME")
+
+default.affinity = os.environ.get("QDIR_AFFINITY", "")
+parser.add_argument(
+    "--affinity",
+    help="Optionally specify the list of cpu cores the cmd is allowed to run on. "
+    "This can be used, for example, to increase performance by avoiding efficiency cores. "
+    "For example: --affinity 0,1,2,3 if the first 4 cores are high performance. "
+    'If the list contains spaces then it must be enclosed by " quotes to prevent errors. '
+    "Default is environment variable QDIR_AFFINITY or no specific affinity",
+    default=default.affinity,
+)
+default.name = os.environ.get("QDIR_JOBNAME", "{cmd[0]}")
 parser.add_argument(
     "-N",
     "--name",
-    help="Name for the job. Default is cmd[-1]",
+    help="Name for the job. "
+    f"Default is environment variable QDIR_JOBNAME or {default.name}",
     default=default.name,
 )
 try:
-    default.interval = max(1, int(os.environ.get("QDIR_POLL_INTERVAL", "5")))
+    default.interval = max(0, float(os.environ.get("QDIR_POLL_INTERVAL", "2")))
 except ValueError:
-    default.interval = 5
+    default.interval = 2
 parser.add_argument(
     "-c",
     "--interval",
-    type=int,
+    type=float,
     help="Polling interval in seconds. "
     f"Default is environment variable QDIR_POLL_INTERVAL or {default.interval}",
     default=default.interval,
@@ -59,9 +73,13 @@ parser.add_argument(
 )
 parser.add_argument(
     "cmd",
-    nargs="+",
-    help="The command to enqueue plus any optional arguments. "
+    help="The command to enqueue. "
     "This command must be in your PATH or explicitly specified. ",
+)
+parser.add_argument(
+    "args",
+    nargs=argparse.REMAINDER,  # capture position arguments and remaining options
+    help="Arguments for cmd, if any.",
 )
 
 
@@ -82,35 +100,37 @@ def parseArguments(argv: list[str]):
     # Parse commandline arguments to find cmd
     argvNamespace = parser.parse_args(argv)
 
-    # Scan cmd[0] for optional file directives
+    # Scan cmd for optional file directives
     directives = []
     dprefixRe = re.compile(dprefix)
-    commentRe = re.compile("(#|@?(?i:rem|echo))")
     try:
-        with open(argvNamespace.cmd[0]) as jobScript:
+        with open(argvNamespace.cmd) as jobScript:
             for line in jobScript:
                 m = dprefixRe.match(line)
                 if m:
                     directives.extend(shlex.split(line[m.end() :]))
-                elif len(line.strip()) == 0:
-                    continue  # ignore blank lines
-                elif commentRe.match(line):
-                    continue  # ignore non-directive comment lines
-                else:
-                    break  # otherwise stop processing
-    except OSError:
+    except (OSError, UnicodeError):
         pass
-    directives.append("cmd")
+    directives.append("cmd")  # a cmd is required for parse_known_args
     _, unknown = parser.parse_known_args(directives)
+    directives.pop()  # remove dummy cmd
 
     # Finally, parse the combined options with priority for argv
     options, _ = parser.parse_known_args(directives + argv)
 
     # The cmd may only come from argv
     options.cmd = argvNamespace.cmd
+    options.args = argvNamespace.args
 
-    if not options.name and len(options.cmd) > 0:
-        options.name = options.cmd[-1]  # default name
+    # Convert affinity string to list of integers
+    options.affinity = [
+        int(core)
+        for core in options.affinity.translate(
+            # cpu numbers may be separated by , ; or space
+            str.maketrans(",;", "  ", "[]()")
+        ).split()
+    ]
+
     if unknown and options.verbose >= 2:
         print("WARNING: Unknown file directives", *unknown, file=sys.stderr)
     if options.verbose >= 5:
@@ -120,19 +140,19 @@ def parseArguments(argv: list[str]):
     return options
 
 
-def qsub(argv):
+def qsub(argv: list[str]):
     """Enqueue a new command"""
-    options = parseArguments(argv[1:])
+    options = parseArguments(argv)
     if not options.foreground:
-        cmd = [sys.executable, "-m", "qdir.qsub", "-f"] + argv[1:]
+        cmd = [sys.executable, "-m", "qdir.qsub", "-f"] + argv
         subprocess.Popen(cmd, start_new_session=True)  # re-run in background
     else:
         queue = Queue(**vars(options))
-        queue.enqueue(options.cmd)
+        queue.enqueue([options.cmd] + options.args)
 
 
 def main():
-    qsub(sys.argv)
+    qsub(sys.argv[1:])
 
 
 if __name__ == "__main__":

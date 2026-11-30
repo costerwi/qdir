@@ -10,12 +10,14 @@ monitor the current job list and remove specific jobs as necessary.
 (see [usage](#usage) below)
 
 The queue operates by maintaining a directory of small job status files.
-When a new job is added, it creates its own status file and then
-waits for all preceding files to clear before running its command.
-By default, jobs check every 5 seconds for their turn to run.
-Once a job finishes, it deletes its status file, allowing the next one to start.
+When a new job is added, it identifies preceeding jobs by their status files
+and then creates its own file.
+Each job waits for all preceding jobs to finish before running its command.
+By default, jobs check every 2 seconds for their turn to run.
+Once a job finishes, it deletes its status file.
 
-The queue directory may be set to a shared location on multi-user systems
+The queue directory where status files are stored may be set to a
+shared location on multi-user systems
 (`/tmp` by default in Linux)
 in order to coordinate sequential execution among all users.
 
@@ -34,7 +36,8 @@ If there is a warning that the script directory is not in the PATH then
 it must be added in order to use the command line tools.
 Otherwise, [see below without modifying PATH](#usage-without-script-directory-in-path).
 
-Check the installation with `python3 -m qdir`
+Check the installation with `python3 -m qdir` which will find the location of the
+command scripts and check if they are in your PATH.
 
 ## Abaqus Finite Element Analysis (FEA) extras
 The package includes additional files to help Abaqus users submit and monitor the qdir job queue.
@@ -58,10 +61,13 @@ Submit commands or job scripts to the queue using the `qsub` command.
 For example, on Linux:
 ```bash
 qsub ./myJobFile.sh
+qsub --name timer sleep 60
+qsub --name files ls -l
 ```
-or on Windows:
+or examples on Windows:
 ```bash
 qsub myJobFile.cmd
+qsub --name files cmd /c dir
 ```
 
 Any printed output from the command (stdout and stderr) will be saved to a new
@@ -70,7 +76,7 @@ file whose name has the job Id appended to the end.
 Display command options with `qsub -h`
 
 ## Command line queue status
-Check status with the `qstat` command, for example:
+Check status of queued jobs with the `qstat` command, for example:
 ```bash
 qstat
 ```
@@ -90,20 +96,22 @@ Also, deleting a job's status file will terminate or remove the job from queue.
 ## Usage without script directory in PATH
 The `qsub`, `qstat`, and `qdel` scripts are shortcuts to call python3 methods.
 These scripts will not be available at the command line if
-the directory where pip installed them is not in the PATH.
+the directory where pip installed them is not in the PATH
+(check with `python3 -m qdir`).
 It's most convenient to add this directory to the PATH but it is also
 possible to run the methods directly with some additional typing,
 such as `python3 -m qdir.qstat` to execute `qstat`
 
 ## Abaqus extras
-Submit Abaqus jobs as usual from the command line:
+Submit Abaqus jobs as usual from the command line, nothing special is required.
+For example, to submit the *whatever.inp* model for analysis:
 ```bash
 abaqus job=whatever
 ```
 Internally this will invoke the `qdir_submit.py` module to create a job script
 and submit it to qdir.
 
-You may submit jobs within Abaqus CAE by selecting `qdir` as the Job's queue before submitting.
+You may also submit jobs within Abaqus CAE by selecting `qdir` as the Job's queue before submitting.
 You may check the queue status within CAE in the menu `Plug-ins > QDir Job Queue Monitor...`
 Click on a Job to see more detailed information.
 Right-click on a Job to open a popup menu allowing you to delete the Job.
@@ -114,10 +122,11 @@ system environment variables, or directives within the job script itself.
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| -N *NAME*, --name *NAME*  | Name for the job. | The last argument of the command |
+| -N *NAME*, --name *NAME*  | Name for the job. For example, `-N Job-1` | environment variable `QDIR_JOBNAME` or `{cmd[0]}` (the command itself) |
 | -q *QUEUE*, --queue *QUEUE* | Directory to store the queue files. | environment variable `QDIR_QUEUE` or `/tmp` on Linux |
-| -c *INTERVAL*, --interval *INTERVAL* | Polling interval in seconds. | environment variable `QDIR_POLL_INTERVAL` or 5 |
-| -i *INFO*, --info *INFO*  | Specify the format of information about jobs in queue | environment variable `QDIR_INFO` or `{jobId:8} {owner:12} {status:35} {name}` |
+| -c *INTERVAL*, --interval *INTERVAL* | Polling interval in seconds. For example, `-c 2.5` | environment variable `QDIR_POLL_INTERVAL` or 2 |
+| --affinity *AFFINITY* | Optionally specify the list of cpu cores the cmd is allowed to run on. This can be used, for example, to increase performance by avoiding efficiency cores. For example: `--affinity 0,1,2,3` if the first 4 cores are high performance. If the list contains spaces then it must be enclosed by " quotes to prevent errors. | environment variable `QDIR_AFFINITY` or no specific affinity |
+| -i *INFO*, --info *INFO*  | Specify the format of information about jobs in queue | environment variable `QDIR_INFO` or `"{jobId:8} {owner:12} {time:25} {status:8} {name}"` |
 | -o *OUTPUT*, --output *OUTPUT* | File name for combined stdout and stderr. | environment variable `QDIR_LOGNAME` or `{name}._{jobId}`
-| -s *STATUS*, --status *STATUS* | Specify the format of job status messages output to terminal. | environment variable `QDIR_STATUS` or `{jobId} {name} {status} after {duration}`
-| -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level. | environment variable `QDIR_VERBOSE` or 2 |
+| -s *STATUS*, --status *STATUS* | Specify the format of job status messages output to terminal. | environment variable `QDIR_STATUS` or `"{jobId} {name} {status} after {duration}"`
+| -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level to an integer 0 thru 3 regulating the amount of output from qdir commands. For example, `-v 3` for more information | environment variable `QDIR_VERBOSE` or 2 |

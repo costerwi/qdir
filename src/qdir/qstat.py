@@ -7,6 +7,7 @@ import sys
 
 from qdir import Queue, default, parser
 
+parser.prog = "qstat"
 parser.description = __doc__
 parser.add_argument(
     "-f",
@@ -20,7 +21,9 @@ parser.add_argument(
     action="store_true",
     help="Report full detailed queue status in json format.",
 )
-default.info = os.environ.get("QDIR_INFO", "{jobId:8} {owner:12} {status:35} {name}")
+default.info = os.environ.get(
+    "QDIR_INFO", "{jobId:8} {owner:12} {time:25} {status:8} {name}"
+)
 parser.add_argument(
     "-i",
     "--info",
@@ -45,17 +48,16 @@ def printStatus(queue, jobList: list[str]):
     if not queuedJobs and queue.verbose >= 2:
         print("No jobs queued")
     jobHeadings = None
-    for qFilePath in queuedJobs:
-        jobInfo = queue.getJobInfo(qFilePath)
+    for job in queuedJobs:
         if (
             len(jobList) == 0
-            or jobInfo["jobId"] in jobList
-            or jobInfo["name"] in jobList
+            or job.jobInfo["jobId"] in jobList
+            or job.jobInfo["name"] in jobList
         ):
             if not jobHeadings and queue.verbose >= 1:
-                jobHeadings = {k: k.upper() for k in jobInfo}
+                jobHeadings = {k: k.upper() for k in job.jobInfo}
                 print(queue.info.format(**jobHeadings))
-            print(queue.info.format(**jobInfo))
+            print(queue.info.format(**job.jobInfo))
 
 
 def printDetails(queue, jobList: list[str]):
@@ -66,20 +68,22 @@ def printDetails(queue, jobList: list[str]):
     if not queuedJobs and queue.verbose >= 2:
         print("No jobs queued")
 
-    for position, qFilePath in enumerate(queuedJobs, 1):
-        jobInfo = queue.getJobInfo(qFilePath)
-        jobInfo["position"] = position
+    for position, job in enumerate(queuedJobs, 1):
+        job.jobInfo["position"] = position
         if (
             len(jobList) == 0
-            or jobInfo["jobId"] in jobList
-            or jobInfo["name"] in jobList
+            or job.jobInfo["jobId"] in jobList
+            or job.jobInfo["name"] in jobList
         ):
             print()
-            for key, value in jobInfo.items():
-                if "status" == key:
-                    continue  # Will be included with full history
-                if isinstance(value, list):
-                    print(key.upper(), *value, sep="\n")
+            for key, value in job.jobInfo.items():
+                if key in ("time", "status", "duration", "create_time"):
+                    continue  # skip these fields
+                elif isinstance(value, list):
+                    if "history" == key:
+                        print(key.upper(), *value, sep="\n\t")
+                    else:
+                        print(f"{key.upper():10}", *value, sep=" ")
                 elif value:
                     print(f"{key.upper():10} {value}")
 
@@ -87,15 +91,14 @@ def printDetails(queue, jobList: list[str]):
 def printJSON(queue, jobList: list[str]):
     """Output detailed queue status in JSON format"""
     jobs = []
-    for position, qFilePath in enumerate(queue.getQueuedJobs(), 1):
-        jobInfo = queue.getJobInfo(qFilePath)
-        jobInfo["position"] = position
+    for position, job in enumerate(queue.getQueuedJobs(), 1):
+        job.jobInfo["position"] = position
         if (
             len(jobList) == 0
-            or jobInfo["jobId"] in jobList
-            or jobInfo["name"] in jobList
+            or job.jobInfo["jobId"] in jobList
+            or job.jobInfo["name"] in jobList
         ):
-            jobs.append(jobInfo)
+            jobs.append(job.jobInfo)
     print(json.dumps(jobs, indent=2))
 
 

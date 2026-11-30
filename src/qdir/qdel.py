@@ -5,6 +5,7 @@ import sys
 
 from qdir import Queue, parser
 
+parser.prog = "qdel"
 parser.description = __doc__
 parser.add_argument(
     "job", nargs="+", help="The list of job Ids or job names to dequeue."
@@ -13,22 +14,24 @@ parser.add_argument(
 
 def dequeueJobs(queue, jobList: list[str]):
     """Remove a list of jobIds or job names from the queue."""
-    queuedJobs = {
-        qFilePath: queue.getJobInfo(qFilePath) for qFilePath in queue.getQueuedJobs()
-    }
+    queuedJobs = queue.getQueuedJobs()
     if not queuedJobs and queue.verbose >= 2:
         print("No jobs queued", file=sys.stderr)
     for job in jobList:
         matched = 0
-        for qFilePath, jobInfo in queuedJobs.items():
-            if job == jobInfo.get("jobId") or job == jobInfo.get("name"):
+        for queuedJob in queuedJobs:
+            if job == queuedJob.jobInfo.get("jobId") or job == queuedJob.jobInfo.get(
+                "name"
+            ):
                 # Matched either jobId or job name
                 matched += 1
                 if queue.verbose >= 3:
-                    print("Dequeing", queue.info.format(**jobInfo))
-                queue.dequeue(qFilePath)
-        if matched == 0 and queue.verbose >= 1:
-            print(job, "is not queued", file=sys.stderr)
+                    print("Dequeing", queue.info.format(**queuedJob.jobInfo))
+                queuedJob.dequeue()
+                break
+        else:
+            if queue.verbose >= 1:
+                print(job, "is not queued", file=sys.stderr)
 
 
 def qdel(argv):

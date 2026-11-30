@@ -12,6 +12,7 @@ __all__ = ["QDirQueue"]
 
 import os
 from string import Template
+from subprocess import Popen
 from textwrap import dedent
 
 import uti
@@ -58,6 +59,25 @@ def submitCAEJobs(jobList=None, qName="qdir"):
                 job.submit()
             except abaqus.AbaqusException as e:
                 print(e)
+
+
+def dequeueCAEJobs(jobList, nameList, qName="qdir"):
+    """Called by CAE to dequeue list of jobIds, reset Submitted status"""
+    import abaqus
+    from abaqusConstants import SUBMITTED
+
+    assert len(jobList) > 0
+    cmd = ["python3", "-m", "qdir.qdel"] + jobList
+    env = os.environ.copy()
+    del env["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
+    Popen(cmd, env=env)
+
+    nameSet = set(nameList or [])
+    for job in abaqus.mdb.jobs.values():
+        if job.name in nameSet and job.queue == qName and job.status == SUBMITTED:
+            # Submitted jobs do not receive notification when they are dequeued
+            # so their status must be reset manually.
+            job.clearMessages()
 
 
 class QDirQueue(Queue):
@@ -163,5 +183,5 @@ class QDirQueue(Queue):
         scriptName = self.createJobScript(options, env)
         cmd = "python3 -m qdir.qsub {!r}".format(scriptName)
         localenv = env.copy()
-        localenv["PYTHONPATH"] = ""  # remove Abaqus modified PYTHONPATH
+        del localenv["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
         return self.spawn(cmd, localenv, options.get("verbose", 0))
