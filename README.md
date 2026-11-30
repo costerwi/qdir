@@ -61,10 +61,13 @@ Submit commands or job scripts to the queue using the `qsub` command.
 For example, on Linux:
 ```bash
 qsub ./myJobFile.sh
+qsub --name timer sleep 60
+qsub --name files ls -l
 ```
-or on Windows:
+or examples on Windows:
 ```bash
 qsub myJobFile.cmd
+qsub --name files cmd /c dir
 ```
 
 Any printed output from the command (stdout and stderr) will be saved to a new
@@ -100,7 +103,8 @@ possible to run the methods directly with some additional typing,
 such as `python3 -m qdir.qstat` to execute `qstat`
 
 ## Abaqus extras
-Submit Abaqus jobs as usual from the command line, nothing special is required:
+Submit Abaqus jobs as usual from the command line, nothing special is required.
+For example, to submit the *whatever.inp* model for analysis:
 ```bash
 abaqus job=whatever
 ```
