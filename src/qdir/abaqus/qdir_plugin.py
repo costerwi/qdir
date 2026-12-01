@@ -122,7 +122,7 @@ class QDirQueueMonitor(AFXDataDialog):
         """Summarize full job status"""
         h = []
         for key, value in jobInfo.items():
-            if key in ("time", "duration", "create_time"):
+            if key in ("create_time", "perf_counter"):
                 continue  # skip these fields
             if isinstance(value, list):
                 if "history" == key:

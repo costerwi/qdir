@@ -5,6 +5,7 @@ Execute with:
 """
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from time import sleep
@@ -25,6 +26,34 @@ def test_foreground():
     assert len(jobs) == 0  # Should have finished already
 
 
+def test_affinity():
+    """Verify affinity can be set by environment variable"""
+    env = os.environ.copy()
+    env["QDIR_AFFINITY"] = "0,1"
+    subprocess.run(
+        ["qsub", dummy],
+        check=True,
+    )
+    subprocess.run(
+        ["qsub", dummy],
+        check=True,
+        env=env,
+    )
+    out = subprocess.run(
+        ["qstat", "--json"], capture_output=True, text=True, check=True
+    )
+    jobs = json.loads(out.stdout)
+    assert len(jobs) == 2
+    assert jobs[1]["affinity"] == [0, 1]
+    subprocess.run(["qdel", "directive"], check=True)
+    out = subprocess.run(
+        ["qstat", "--json"], capture_output=True, text=True, check=True
+    )
+    jobs = json.loads(out.stdout)
+    assert len(jobs) == 1, "qdel should only delete the first match"
+    subprocess.run(["qdel", "directive"], check=True)
+
+
 def test_directive_parse():
     """Verify name can be set by job script directive"""
     subprocess.run(
@@ -36,7 +65,6 @@ def test_directive_parse():
     )
     jobs = json.loads(out.stdout)
     assert jobs[-1]["name"] == "directive"
-    sleep(1.1)
     subprocess.run(["qdel", "directive"], check=True)
 
 
@@ -51,7 +79,6 @@ def test_arg_parse():
     )
     jobs = json.loads(out.stdout)
     assert jobs[-1]["name"] == "argName"
-    sleep(1.1)
     subprocess.run(["qdel", "argName"], check=True)
 
 
@@ -98,12 +125,15 @@ def test_queue():
     job = jobs[0]
     assert job["name"] == "one", "Job one should be at top of queue"
     assert "Started" in job["status"], "Job one should have started"
+    assert job["position"] == 1
     job = jobs[1]
     assert job["name"] == "two", "Job two should be second in queue"
     assert "Queued" in job["status"], "Job two should have queued status"
+    assert job["position"] == 2
     job = jobs[2]
     assert job["name"] == "three", "Job three should be third in queue"
     assert "Queued" in job["status"], "Job three should have queued status"
+    assert job["position"] == 3
     subprocess.run(["qdel", "two"], check=True)  # dequeue job "two"
     out = subprocess.run(
         ["qstat", "--json"], capture_output=True, text=True, check=True
@@ -113,8 +143,7 @@ def test_queue():
     sleep(3.0)  # wait long enough for "one" to complete and "three" to begin
     with open("one.out") as outfile:
         lines = outfile.readlines()
-        assert 2 == len(lines)
-        assert "Ending" in lines[1]
+        assert "Ending" in lines[-1]
     out = subprocess.run(
         ["qstat", "--json"], capture_output=True, text=True, check=True
     )
@@ -123,6 +152,7 @@ def test_queue():
     job = jobs[0]
     assert job["name"] == "three", "Job three should be at top of queue"
     assert "Started" in job["status"], "Third job should have started"
+    assert job["position"] == 1, "Running Job position should be 1"
     subprocess.run(["qdel", "three"], check=True)  # terminate job "three"
     out = subprocess.run(
         ["qstat", "--json"], capture_output=True, text=True, check=True

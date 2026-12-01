@@ -77,7 +77,7 @@ def printDetails(queue, jobList: list[str]):
         ):
             print()
             for key, value in job.jobInfo.items():
-                if key in ("time", "status", "duration", "create_time"):
+                if key in ("create_time", "perf_counter"):
                     continue  # skip these fields
                 elif isinstance(value, list):
                     if "history" == key:
