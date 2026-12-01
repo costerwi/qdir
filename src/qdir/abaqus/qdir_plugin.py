@@ -8,7 +8,7 @@ OS environment variables may be used for customization:
 
 from __future__ import print_function, with_statement
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __author__ = "Carl Osterwisch"
 __url__ = "https://github.com/costerwi/qdir/"
 
@@ -122,7 +122,7 @@ class QDirQueueMonitor(AFXDataDialog):
         """Summarize full job status"""
         h = []
         for key, value in jobInfo.items():
-            if key in ("time", "duration", "create_time"):
+            if key in ("create_time", "perf_counter"):
                 continue  # skip these fields
             if isinstance(value, list):
                 if "history" == key:

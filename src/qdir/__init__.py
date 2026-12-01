@@ -20,7 +20,7 @@ in order to coordinate sequential execution among all users.
 """
 
 __author__ = "Carl Osterwisch"
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __url__ = "https://github.com/costerwi/qdir/"
 
 import json
@@ -112,6 +112,12 @@ class JobProcess(psutil.Process):
         ):
             # Same pid but different create_time
             raise psutil.NoSuchProcess(self.pid)
+        # Add transient attributes
+        self.jobInfo["time"] = asctime()
+        now = perf_counter()
+        self.jobInfo["duration"] = humanDuration(
+            now - self.jobInfo.get("perf_counter", now)
+        )
 
     def dequeue(self):
         """Delete qFile to abort job"""
@@ -161,7 +167,6 @@ class Queue:
         if self.interval <= 0:
             self.interval = 0.1  # special case
 
-        startTime = perf_counter()  # time job was enqueued
         cmdProcess = None  # Process running the cmd, if any
 
         p = psutil.Process()
@@ -171,6 +176,7 @@ class Queue:
                 "name": "",
                 "owner": p.username(),
                 "create_time": p.create_time(),
+                "perf_counter": perf_counter(),  # time enqueued
                 "cmd": cmd,  # type: list[str]
                 "directory": p.cwd(),
                 "affinity": self.affinity,
@@ -179,24 +185,28 @@ class Queue:
 
         def updateStatus(priority, status, save=True):
             """Notify user of status change and optionally save in qFile"""
+            now = perf_counter()
             jobInfo["status"] = status
-            jobInfo["time"] = asctime()
-            jobInfo["duration"] = humanDuration(perf_counter() - startTime)
-            jobInfo.setdefault("history", []).append(
-                "{time} {status}".format(**jobInfo)
-            )
+            jobInfo.setdefault("history", [])
+            ji = jobInfo.copy()  # contain transient jobInfo fields never saved
+            ji["time"] = asctime()
+            ji["duration"] = humanDuration(now - ji["perf_counter"])
+            jobInfo["perf_counter"] = now  # reset for current status
+            if status == "Started":
+                jobInfo["history"].append(f"Waited in queue {ji['duration']}")
+            jobInfo["history"].append("{time} {status}".format(**ji))
             if self.verbose >= priority:
                 # Echo status to the terminal
-                print(Formatter().format(self.status, **jobInfo))
+                print(Formatter().format(self.status, **ji))
             if save:
                 with qFilePath.open("w") as qFile:
                     json.dump(jobInfo, qFile)
 
         qFilePath = (self.queue / jobInfo["jobId"]).with_suffix(qFileSuffix)
-        os.environ["QDIR_FILE"] = str(qFilePath)  # will be exported to cmd
         lock = FileLock(self.queue / "qdir.lock")  # prevent previousJobs race
         with lock.acquire(timeout=5):
             previousJobs = self.getQueuedJobs()
+            jobInfo["position"] = len(previousJobs) + 1  # initial position
             jobInfo["behind"] = [job.jobInfo["jobId"] for job in previousJobs]
             updateStatus(priority=2, status="Queued")
 
@@ -243,10 +253,9 @@ class Queue:
         if qFilePath.exists():
             logFilePath = Path(Formatter().format(self.output, **jobInfo))
             jobInfo["output"] = str(logFilePath)
-            jobInfo["history"].append(
-                f"Waited in queue {humanDuration(perf_counter() - startTime)}"
-            )
             updateStatus(priority=3, status="Started")
+            env = os.environ.copy()
+            env["QDIR_FILE"] = str(qFilePath)  # will be exported to cmd
             with logFilePath.open("w") as logFile:
                 opts = {}
                 if os.name == "nt":
@@ -259,10 +268,10 @@ class Queue:
                         stdin=subprocess.DEVNULL,
                         stdout=logFile,
                         stderr=subprocess.STDOUT,
+                        env=env,
                         **opts,
                     )
                     cmdProcess.cpu_affinity(self.affinity)
-                    startTime = perf_counter()  # reset to time cmd started running
                     while qFilePath.exists() and cmdProcess.poll() is None:
                         # cmd is still running
                         sleep(self.interval)
