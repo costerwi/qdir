@@ -193,7 +193,6 @@ class Queue:
                     json.dump(jobInfo, qFile)
 
         qFilePath = (self.queue / jobInfo["jobId"]).with_suffix(qFileSuffix)
-        os.environ["QDIR_FILE"] = str(qFilePath)  # will be exported to cmd
         lock = FileLock(self.queue / "qdir.lock")  # prevent previousJobs race
         with lock.acquire(timeout=5):
             previousJobs = self.getQueuedJobs()
@@ -247,6 +246,8 @@ class Queue:
                 f"Waited in queue {humanDuration(perf_counter() - startTime)}"
             )
             updateStatus(priority=3, status="Started")
+            env = os.environ.copy()
+            env["QDIR_FILE"] = str(qFilePath)  # will be exported to cmd
             with logFilePath.open("w") as logFile:
                 opts = {}
                 if os.name == "nt":
@@ -259,6 +260,7 @@ class Queue:
                         stdin=subprocess.DEVNULL,
                         stdout=logFile,
                         stderr=subprocess.STDOUT,
+                        env=env,
                         **opts,
                     )
                     cmdProcess.cpu_affinity(self.affinity)
