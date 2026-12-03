@@ -177,7 +177,7 @@ Field names are case-sensitive when referenced by the options above.
 | status    | Current job status: Queued or Started |
 | history   | List of status updates for this job |
 | output    | Filename of the output file |
-| time      | Current date and time |
+| time      | Date and time of last status change |
 | duration  | Time spent at the current status |
 
 ### Job script directives

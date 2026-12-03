@@ -113,7 +113,6 @@ class JobProcess(psutil.Process):
             # Same pid but different create_time
             raise psutil.NoSuchProcess(self.pid)
         # Add transient attributes
-        self.jobInfo["time"] = asctime()
         now = perf_counter()
         self.jobInfo["duration"] = humanDuration(
             now - self.jobInfo.get("perf_counter", now)
@@ -187,9 +186,9 @@ class Queue:
             """Notify user of status change and optionally save in qFile"""
             now = perf_counter()
             jobInfo["status"] = status
+            jobInfo["time"] = asctime()
             jobInfo.setdefault("history", [])
             ji = jobInfo.copy()  # contain transient jobInfo fields never saved
-            ji["time"] = asctime()
             ji["duration"] = humanDuration(now - ji["perf_counter"])
             jobInfo["perf_counter"] = now  # reset for current status
             if status == "Started":
