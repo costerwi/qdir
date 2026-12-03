@@ -2,6 +2,9 @@
 
 This script will modify the user's abaqus_v6.env file with
 settings for the qdir job queue.
+
+Note for minor incompatibility with Abaqus CAE <= 2021:
+The plugin_central_dir only allows a single directory to be specified.
 """
 
 from __future__ import print_function, with_statement  # use Python3 syntax
@@ -11,6 +14,7 @@ import sys
 from argparse import ArgumentParser
 
 settings = """# Settings for qdir job queue
+import os, sys  # required for qdir compatibility with Abaqus <= 2021
 sys.path.append(r"{}")  # directory of qdir_submit.py
 import qdir_submit
 qdir_submit.init(queues)

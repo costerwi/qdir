@@ -20,7 +20,7 @@ in order to coordinate sequential execution among all users.
 """
 
 __author__ = "Carl Osterwisch"
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __url__ = "https://github.com/costerwi/qdir/"
 
 import json
@@ -113,7 +113,6 @@ class JobProcess(psutil.Process):
             # Same pid but different create_time
             raise psutil.NoSuchProcess(self.pid)
         # Add transient attributes
-        self.jobInfo["time"] = asctime()
         now = perf_counter()
         self.jobInfo["duration"] = humanDuration(
             now - self.jobInfo.get("perf_counter", now)
@@ -187,9 +186,9 @@ class Queue:
             """Notify user of status change and optionally save in qFile"""
             now = perf_counter()
             jobInfo["status"] = status
+            jobInfo["time"] = asctime()
             jobInfo.setdefault("history", [])
             ji = jobInfo.copy()  # contain transient jobInfo fields never saved
-            ji["time"] = asctime()
             ji["duration"] = humanDuration(now - ji["perf_counter"])
             jobInfo["perf_counter"] = now  # reset for current status
             if status == "Started":
