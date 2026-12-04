@@ -1,26 +1,32 @@
 #!/bin/env python3
-"""A very low overhead first-in, first-out job queue for the local machine
+"""A very low overhead sequential job queue for the local machine
 
-This type of queue is ideal when you have multiple programs (jobs)
+This type of queue is ideal when you have multiple commands (jobs)
 that must run sequentially rather than in parallel,
 often due to resource constraints or dependencies.
 For example, to run several finite element analysis models in sequence.
-You can add jobs to the queue at any time,
-monitor the current job list and remove specific jobs as necessary.
 
-The queue operates by maintaining a directory of small job status files.
+Each job runs a user specified command with optional parameters.
+The command may be an executable program or batch file (job script).
+Jobs are executed one at a time in the order they were submitted.
+You can add jobs to the end of the queue at any time,
+monitor the current job list and remove unwanted jobs as necessary.
+(see [usage](#usage) below)
+
+This queue operates by maintaining a directory of small job status files.
 When a new job is added, it identifies preceeding jobs by their status files
 and then creates its own file.
 Each job waits for all preceding jobs to finish before running its command.
 By default, jobs check every 2 seconds for their turn to run.
 Once a job finishes, it deletes its status file.
 
-The queue directory may be set to a shared location on multi-user systems
+The queue directory where status files are stored may be set to a
+shared location on multi-user systems
 in order to coordinate sequential execution among all users.
 """
 
 __author__ = "Carl Osterwisch"
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 __url__ = "https://github.com/costerwi/qdir/"
 
 import json
@@ -270,7 +276,11 @@ class Queue:
                         env=env,
                         **opts,
                     )
-                    cmdProcess.cpu_affinity(self.affinity)
+                    if self.affinity:
+                        if hasattr(cmdProcess, "cpu_affinity"):
+                            cmdProcess.cpu_affinity(self.affinity)
+                        elif self.verbose >= 1:
+                            print("WARNING: cpu_affinity is not supported", file=sys.stderr)
                     while qFilePath.exists() and cmdProcess.poll() is None:
                         # cmd is still running
                         sleep(self.interval)

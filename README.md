@@ -1,15 +1,19 @@
 # qdir
-A very low overhead first-in, first-out job queue for the local machine
+A very low overhead sequential job queue for the local machine
 
-This type of queue is ideal when you have multiple programs (jobs)
+This type of queue is ideal when you have multiple commands (jobs)
 that must run sequentially rather than in parallel,
 often due to resource constraints or dependencies.
 For example, to run several finite element analysis models in sequence.
-You can add jobs to the queue at any time,
-monitor the current job list and remove specific jobs as necessary.
+
+Each job runs a user specified command with optional parameters.
+The command may be an executable program or batch file (job script).
+Jobs are executed one at a time in the order they were submitted.
+You can add jobs to the end of the queue at any time,
+monitor the current job list and remove unwanted jobs as necessary.
 (see [usage](#usage) below)
 
-The queue operates by maintaining a directory of small job status files.
+This queue operates by maintaining a directory of small job status files.
 When a new job is added, it identifies preceeding jobs by their status files
 and then creates its own file.
 Each job waits for all preceding jobs to finish before running its command.
@@ -26,7 +30,7 @@ Requires python3 on Windows, Linux, or MacOS.
 
 ## Installing with python3 and pip
 The pip application is a traditional Python package manager which
-is often installed with Python.
+often comes with Python.
 One way to get python3 on Windows is through the
 [Microsoft Store](https://apps.microsoft.com/detail/9PNRBTZXMB4Z).
 Here is the command to install qdir once python3 is available:
@@ -88,8 +92,8 @@ qsub --name timer ping localhost -n 60
 qsub --name files cmd /c dir
 ```
 
-Any printed output from the command (stdout and stderr) will be saved to a new
-file whose name has the job Id appended to the end.
+Any printed output from the command (stdout and stderr) will be saved to an
+output file whose default name has the job Id appended to the end.
 
 Display command options with `qsub -h`
 
@@ -115,7 +119,7 @@ Also, deleting a job's status file will terminate or remove the job from queue.
 ## Usage without script directory in PATH
 The `qsub`, `qstat`, and `qdel` commands are shortcuts to call python3 methods.
 These commands will not be available at the command line if
-the directory where pip installed them is not in the PATH
+their installation directory is not in the PATH
 (check with `python3 -m qdir`).
 It's most convenient to add this directory to the PATH but it is also
 possible to run the methods directly with some additional typing,
@@ -123,12 +127,12 @@ such as `python3 -m qdir.qstat` to execute `qstat`
 
 ## Abaqus extras
 Submit Abaqus jobs as usual from the command line, nothing special is required.
-For example, to submit the *whatever.inp* model for analysis on 4 cores:
+For example, to submit the *whatever.inp* model for analysis on 4 cpu cores:
 ```bash
 abaqus job=whatever cpus=4
 ```
 Internally this will invoke the `qdir_submit.py` module to create a job script
-and submit it to the queue.
+for this model and submit it to the queue.
 
 You may also submit jobs within Abaqus CAE by selecting `qdir` as the Job's queue before submitting.
 You may check the queue status within CAE in the menu `Plug-ins > QDir Job Queue Monitor...`
@@ -144,8 +148,8 @@ followed by job script directives and environment variables.
 The
 [Python string Formatter](https://docs.python.org/3/library/string.html#format-string-syntax)
 is used to evaluate these settings.
-[Field names available in job status](#Fields-available-in-job-status)
-may be referenced if enclosed in {} braces.
+[Job properties available in job status](#Properties-available-in-job-status)
+may be referenced if enclosed in {} braces, as shown in the default values.
 
 | Option | Description |
 |--------|-------------|
@@ -158,13 +162,13 @@ may be referenced if enclosed in {} braces.
 | -s *STATUS*, --status *STATUS* | Specify the format of job status messages output to terminal. Default is environment variable `QDIR_STATUS` or `"{jobId} {name} {status} after {duration}"`
 | -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level to an integer 0 thru 3 regulating the amount of output from qdir commands. For example, `-v 3` for more information. Default is environment variable `QDIR_VERBOSE` or 2 |
 
-### Fields available in job status
+### Properties available in job status
 
-The following fields are maintained by qdir for each job.
-The command `qstat -f` will list the current values.
-Field names are case-sensitive when referenced by the options above.
+The following named properties are maintained by qdir for each job.
+The command `qstat -f` will list their current values.
+Property names are case-sensitive when referenced by the options above.
 
-| Field     | Description |
+| Property  | Description |
 |-----------|-------------|
 | jobId     | The process ID of the job which is used as a unique job identification |
 | name      | The name assigned to the job |

@@ -143,12 +143,17 @@ def parseArguments(argv: list[str]):
 def qsub(argv: list[str]):
     """Enqueue a new command"""
     options = parseArguments(argv)
-    if not options.foreground:
-        cmd = [sys.executable, "-m", "qdir.qsub", "-f"] + argv
-        subprocess.Popen(cmd, start_new_session=True)  # re-run in background
-    else:
+    if options.foreground:
         queue = Queue(**vars(options))
         queue.enqueue([options.cmd] + options.args)
+    else:
+        # re-run as a background process
+        cmd = [sys.executable, "-m", "qdir.qsub", "-f"] + argv
+        opts = {}
+        if os.name == "nt":
+            # Required to prevent terminal ctrl-c from killing background job
+            opts["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        subprocess.Popen(cmd, start_new_session=True, **opts)
 
 
 def main():
