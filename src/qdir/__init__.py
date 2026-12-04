@@ -270,7 +270,11 @@ class Queue:
                         env=env,
                         **opts,
                     )
-                    cmdProcess.cpu_affinity(self.affinity)
+                    if self.affinity:
+                        if hasattr(cmdProcess, "cpu_affinity"):
+                            cmdProcess.cpu_affinity(self.affinity)
+                        elif self.verbose >= 1:
+                            print("WARNING: cpu_affinity is not supported", file=sys.stderr)
                     while qFilePath.exists() and cmdProcess.poll() is None:
                         # cmd is still running
                         sleep(self.interval)
