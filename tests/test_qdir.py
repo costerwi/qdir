@@ -6,10 +6,11 @@ Execute with:
 
 import json
 import os
-import pytest
 import subprocess
 from pathlib import Path
 from time import sleep
+
+import pytest
 
 dummy = Path(__file__).parent / "dummy.py"
 
