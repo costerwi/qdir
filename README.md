@@ -157,7 +157,7 @@ may be referenced if enclosed in {} braces, as shown in the default values.
 | -q *QUEUE*, --queue *QUEUE* | Directory to store the queue files. Default is environment variable `QDIR_QUEUE` or `/tmp` on Linux |
 | -c *INTERVAL*, --interval *INTERVAL* | Polling interval in seconds. For example, `-c 2.5` to sleep 2.5 seconds between checks. Default is environment variable `QDIR_POLL_INTERVAL` or 2.0 |
 | --affinity *AFFINITY* | Optionally specify the list of cpu cores the cmd is allowed to run on. This can be used, for example, to increase performance by avoiding efficiency cores. For example: `--affinity 0,1,2,3` if the first 4 cores are high performance. If the list contains spaces then it must be enclosed by " quotes to prevent errors. Default is environment variable `QDIR_AFFINITY` or no specific affinity |
-| -i *INFO*, --info *INFO*  | Specify the format of information about jobs in queue. Default is environment variable `QDIR_INFO` or `"{jobId:8} {owner:12} {time:25} {status:8} {name}"` |
+| -i *INFO*, --info *INFO*  | Specify the format of job information reported by `qstat`. Default is environment variable `QDIR_INFO` or `"{jobId:8} {owner:12} {time:25} {status:8} {name}"` |
 | -o *OUTPUT*, --output *OUTPUT* | File name for combined stdout and stderr. Default is environment variable `QDIR_LOGNAME` or `{name}._{jobId}`
 | -s *STATUS*, --status *STATUS* | Specify the format of job status messages output to terminal. Default is environment variable `QDIR_STATUS` or `"{jobId} {name} {status} after {duration}"`
 | -v *VERBOSE*, --verbose *VERBOSE* | Set the verbosity level to an integer 0 thru 3 regulating the amount of output from qdir commands. For example, `-v 3` for more information. Default is environment variable `QDIR_VERBOSE` or 2 |
@@ -215,6 +215,6 @@ rem Example directives on the next two comment lines will override qdir defaults
 rem QDIR -N Example
 rem QDIR --output {name}.out
 
-rem The next lines launch an example "myBigProgram"
-c:\Temp\myBigProgram
+rem The next line launches the main program, in this case myBigProgram
+"c:\Program Files\Example\myBigProgram" %*
 ```
