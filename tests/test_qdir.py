@@ -10,7 +10,15 @@ import subprocess
 from pathlib import Path
 from time import sleep
 
+import pytest
+
 dummy = Path(__file__).parent / "dummy.py"
+
+
+@pytest.fixture(autouse=True)
+def change_to_tmp_path(tmp_path, monkeypatch):
+    # chdir so output files are collected in tmp_path
+    monkeypatch.chdir(tmp_path)
 
 
 def test_foreground():
