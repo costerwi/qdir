@@ -1,4 +1,3 @@
-#!/bin/env python3
 """Check qdir installation
 
 This short script is meant to be invoked as `python3 -m qdir` and will check

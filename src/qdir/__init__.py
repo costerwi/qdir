@@ -1,4 +1,3 @@
-#!/bin/env python3
 """A very low overhead sequential job queue for the local machine
 
 This type of queue is ideal when you have multiple commands (jobs)
