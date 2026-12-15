@@ -1,7 +1,7 @@
 """Abaqus Queue class to create a job script and submit it to qdir
 
-This module is compatible with at least Abaqus 2019 thru 2026.
-This module works under Windows and Linux.
+This module is compatible with at least Abaqus 2019 thru 2027
+under Windows and Linux.
 
 Carl Osterwisch, January 2024
 """
@@ -25,34 +25,47 @@ def init(queues, queue=None):
     """Add the queue instance, QDirQueue() by default, to dict of solver queues"""
     if queue is None:
         queue = QDirQueue()
-    qName = getattr(queue, "name", "qdir")
-    queues[qName] = queue  # add to solver
+    assert isinstance(queue, QDirQueue)
+    queues[queue.name] = queue  # add to solver
     queues.setdefault("default", queue)
-    initCAE(qName)  # also add to CAE
-    return qName
+    initCAE(queue)  # also add to CAE
 
 
-def initCAE(qName):
-    """Register callback to add qName to Abaqus CAE Job queues"""
+def initCAE(queue):
+    """Register callback to add queue to Abaqus CAE Job queues"""
     try:
         from abaqus import addImportCallback, session
+        from abaqusConstants import UNIX, WINDOWS
     except ImportError:
         return  # not running within CAE
+    assert isinstance(queue, QDirQueue)
+    if uti.getPlatform().startswith("win"):
+        platform = WINDOWS
+    else:
+        platform = UNIX
 
-    def addQueue(*args):
-        """Add qName to list of selectable Abaqus CAE Job queues"""
-        if qName not in session.queues:
-            session.Queue(name=qName, queueName=qName)
+    def addQueue(moduleName, userData):
+        """Add queue to list of selectable Abaqus CAE Job queues"""
+        if queue.name not in session.queues:
+            session.Queue(
+                name=queue.name,
+                queueName=queue.name,
+                hostName="localhost",
+                remotePlatform=platform,
+                driver="qdir",
+                directory=queue.qdir_queue,
+                description=getattr(queue, "description", "Sequential job queue"),
+            )
 
     addImportCallback("job", addQueue)
 
 
-def submitCAEJobs(jobList=None, qName="qdir"):
+def submitCAEJobs(qName, nameList=None):
     """For specified CAE Jobs (all by default), set the queue and submit to queue"""
     import abaqus
 
     for job in abaqus.mdb.jobs.values():
-        if not jobList or job.name in jobList:
+        if not nameList or job.name in nameList:
             try:
                 print("Submitting {} to {}".format(job.name, qName))
                 job.setValues(queue=qName)
@@ -61,32 +74,39 @@ def submitCAEJobs(jobList=None, qName="qdir"):
                 print(e)
 
 
-def dequeueCAEJobs(jobList, nameList, qName="qdir"):
+def dequeueCAEJobs(qName, jobList, nameList):
     """Called by CAE to dequeue list of jobIds, reset Submitted status"""
     import abaqus
     from abaqusConstants import SUBMITTED
 
     assert len(jobList) > 0
-    cmd = ["python3", "-m", "qdir.qdel"] + jobList
+    python = os.environ.get("QDIR_PYTHON", "python3")
+    qdel = [python, "-m", "qdir.qdel"] + jobList
+    sessionQueue = abaqus.session.queues[qName]
+    assert sessionQueue.driver == "qdir"
     env = os.environ.copy()
+    if sessionQueue.directory:
+        env["QDIR_QUEUE"] = sessionQueue.directory
     del env["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
     Popen(cmd, env=env)
 
     nameSet = set(nameList or [])
     for job in abaqus.mdb.jobs.values():
-        if job.name in nameSet and job.queue == qName and job.status == SUBMITTED:
-            # Submitted jobs do not receive notification when they are dequeued
-            # so their status must be reset manually.
+        if job.status == SUBMITTED and job.queue == qName and job.name in nameSet:
+            # Jobs in "Submitted" status do not receive notification when they
+            # are dequeued so their status must be reset manually:
             job.clearMessages()
 
 
 class QDirQueue(Queue):
     """Creates a job script and submits it to a qdir queue."""
 
-    def __init__(self):
+    def __init__(self, name=None):
         if hasattr(Queue, "__init__"):
             Queue.__init__(self)
-        self.name = "qdir"
+        self.name = name or "qdir"
+        self.qdir_queue = ""
+        self.description = ""
         if uti.getPlatform().startswith("win"):
             # Windows OS
             self.extension = ".cmd"  # job script filename extension
@@ -147,10 +167,10 @@ class QDirQueue(Queue):
 
     def exports(self, options, env):
         """Return a dict of os.environ settings to be inserted into the command script"""
-        extraEnviron = {}
+        exports = {}
         if uti.getProductVersion() == "Abaqus 2026":
-            extraEnviron["ABQ_DLALLOCATOR"] = "1"  # example usage for BR10000415659
-        return extraEnviron
+            exports["ABQ_DLALLOCATOR"] = "1"  # example usage for BR10000415659
+        return exports
 
     def createJobScript(self, options, env):
         """Create shell script to run Abaqus job"""
@@ -183,5 +203,7 @@ class QDirQueue(Queue):
         scriptName = self.createJobScript(options, env)
         cmd = "python3 -m qdir.qsub {!r}".format(scriptName)
         localenv = env.copy()
+        if self.qdir_queue:
+            localenv["QDIR_QUEUE"] = self.qdir_queue
         del localenv["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
         return self.spawn(cmd, localenv, options.get("verbose", 0))
