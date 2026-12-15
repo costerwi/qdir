@@ -45,9 +45,9 @@ class QDirQueueMonitor(AFXDataDialog):
         self.qNames = [  # TODO add GUI selection of qName
             sessionQueue.name
             for sessionQueue in session.queues.values()
-            if sessionQueue.driver == "qdir"
+            if sessionQueue.description == "qdir"
         ]
-        assert len(self.qNames > 0)
+        assert len(self.qNames) > 0
         self.appendActionButton("Queue all Jobs", self, self.ID_SUBMITALL)
         FXMAPFUNC(self, SEL_COMMAND, self.ID_SUBMITALL, QDirQueueMonitor.submitAll)
         self.appendActionButton("Help", self, self.ID_HELP)
@@ -55,7 +55,7 @@ class QDirQueueMonitor(AFXDataDialog):
         self.appendActionButton(self.DISMISS)
         self.updateTimer = None
         userHeadings = os.environ.get("QDIR_GUI_HEADINGS", "time status name").split()
-        self.headings = userHeadings.copy()
+        self.headings = list(userHeadings)
         for requiredHeading in ("name", "jobId"):
             if not requiredHeading in self.headings:
                 self.headings.insert(0, requiredHeading)
@@ -103,8 +103,6 @@ class QDirQueueMonitor(AFXDataDialog):
         self.jobData = []
         cmd = ["python3", "-m", "qdir.qstat", "--json"]
         env = os.environ.copy()
-        python = env.get("QDIR_PYTHON", "python3")
-        qstat = [python, "-m", "qdir.qstat", "--json"]
         sessionQueue = session.queues[self.qNames[0]]
         if sessionQueue.directory:
             env["QDIR_QUEUE"] = sessionQueue.directory

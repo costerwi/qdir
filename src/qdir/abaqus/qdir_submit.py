@@ -11,11 +11,11 @@ from __future__ import print_function, with_statement  # use Python3 syntax
 __all__ = ["QDirQueue"]
 
 import os
+from platform import system
 from string import Template
 from subprocess import Popen
 from textwrap import dedent
 
-import uti
 from driverQueues import Queue
 
 dirname = os.path.dirname(os.path.normpath(__file__))
@@ -39,10 +39,6 @@ def initCAE(queue):
     except ImportError:
         return  # not running within CAE
     assert isinstance(queue, QDirQueue)
-    if uti.getPlatform().startswith("win"):
-        platform = WINDOWS
-    else:
-        platform = UNIX
 
     def addQueue(moduleName, userData):
         """Add queue to list of selectable Abaqus CAE Job queues"""
@@ -50,11 +46,9 @@ def initCAE(queue):
             session.Queue(
                 name=queue.name,
                 queueName=queue.name,
-                hostName="localhost",
-                remotePlatform=platform,
-                driver="qdir",
+                remotePlatform=WINDOWS if system() == "Windows" else UNIX,
                 directory=queue.qdir_queue,
-                description=getattr(queue, "description", "Sequential job queue"),
+                description="qdir",
             )
 
     addImportCallback("job", addQueue)
@@ -83,12 +77,12 @@ def dequeueCAEJobs(qName, jobList, nameList):
     python = os.environ.get("QDIR_PYTHON", "python3")
     qdel = [python, "-m", "qdir.qdel"] + jobList
     sessionQueue = abaqus.session.queues[qName]
-    assert sessionQueue.driver == "qdir"
+    assert sessionQueue.description == "qdir"
     env = os.environ.copy()
     if sessionQueue.directory:
         env["QDIR_QUEUE"] = sessionQueue.directory
     del env["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
-    Popen(cmd, env=env)
+    Popen(qdel, env=env)
 
     nameSet = set(nameList or [])
     for job in abaqus.mdb.jobs.values():
@@ -107,7 +101,7 @@ class QDirQueue(Queue):
         self.name = name or "qdir"
         self.qdir_queue = ""
         self.description = ""
-        if uti.getPlatform().startswith("win"):
+        if system() == "Windows":
             # Windows OS
             self.extension = ".cmd"  # job script filename extension
             self.setenv = "set"  # shell command to set environment variables
@@ -167,6 +161,8 @@ class QDirQueue(Queue):
 
     def exports(self, options, env):
         """Return a dict of os.environ settings to be inserted into the command script"""
+        import uti
+
         exports = {}
         if uti.getProductVersion() == "Abaqus 2026":
             exports["ABQ_DLALLOCATOR"] = "1"  # example usage for BR10000415659
