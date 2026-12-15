@@ -32,7 +32,7 @@ Requires python3 on Windows, Linux, or MacOS.
 The pip application is a traditional Python package manager which
 often comes with Python.
 One way to get python3 on Windows is through the
-[Microsoft Store](https://apps.microsoft.com/detail/9PNRBTZXMB4Z).
+[Microsoft Store](https://apps.microsoft.com/detail/9NQ7512CXL7T).
 Here is the command to install qdir once python3 is available:
 ```bash
 python3 -m pip install qdir
