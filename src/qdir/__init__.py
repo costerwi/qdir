@@ -1,4 +1,3 @@
-#!/bin/env python3
 """A very low overhead sequential job queue for the local machine
 
 This type of queue is ideal when you have multiple commands (jobs)
@@ -26,7 +25,7 @@ in order to coordinate sequential execution among all users.
 """
 
 __author__ = "Carl Osterwisch"
-__version__ = "1.4.1"
+__version__ = "1.4.2"
 __url__ = "https://github.com/costerwi/qdir/"
 
 import json

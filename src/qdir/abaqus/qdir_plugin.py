@@ -8,7 +8,7 @@ OS environment variables may be used for customization:
 
 from __future__ import print_function, with_statement
 
-__version__ = "1.3.0"
+__version__ = "1.4.2"
 __author__ = "Carl Osterwisch"
 __url__ = "https://github.com/costerwi/qdir/"
 
@@ -42,6 +42,12 @@ class QDirQueueMonitor(AFXDataDialog):
             title="QDir Job Queue Monitor",
             opts=DIALOG_NORMAL | DECOR_RESIZE,
         )
+        self.qNames = [  # TODO add GUI selection of qName
+            sessionQueue.name
+            for sessionQueue in session.queues.values()
+            if sessionQueue.description == "qdir"
+        ]
+        assert len(self.qNames) > 0
         self.appendActionButton("Queue all Jobs", self, self.ID_SUBMITALL)
         FXMAPFUNC(self, SEL_COMMAND, self.ID_SUBMITALL, QDirQueueMonitor.submitAll)
         self.appendActionButton("Help", self, self.ID_HELP)
@@ -49,7 +55,7 @@ class QDirQueueMonitor(AFXDataDialog):
         self.appendActionButton(self.DISMISS)
         self.updateTimer = None
         userHeadings = os.environ.get("QDIR_GUI_HEADINGS", "time status name").split()
-        self.headings = userHeadings.copy()
+        self.headings = list(userHeadings)
         for requiredHeading in ("name", "jobId"):
             if not requiredHeading in self.headings:
                 self.headings.insert(0, requiredHeading)
@@ -95,11 +101,14 @@ class QDirQueueMonitor(AFXDataDialog):
     def qstat(self):
         """Collect jobInfo of currently queued jobs"""
         self.jobData = []
-        cmd = ["python3", "-m", "qdir.qstat", "--json"]
         env = os.environ.copy()
+        qstat = ["qstat", "--json"]
+        sessionQueue = session.queues[self.qNames[0]]
+        if sessionQueue.directory:
+            env["QDIR_QUEUE"] = sessionQueue.directory
         del env["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
         try:
-            process = Popen(cmd, stdout=PIPE, stderr=PIPE, env=env)
+            process = Popen(qstat, stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = process.communicate()
             returncode = process.returncode
         except OSError as e:
@@ -110,7 +119,7 @@ class QDirQueueMonitor(AFXDataDialog):
             # report error data
             jobInfo = {
                 "status": "Error {}".format(returncode),
-                "name": " ".join(cmd),
+                "name": " ".join(qstat),
                 "stdout": stdout,
                 "stderr": stderr,
             }
@@ -200,14 +209,14 @@ class QDirQueueMonitor(AFXDataDialog):
                 jobList.append(self.table.getItemText(row, column=1 + jobIdIndex))
                 nameList.append(self.table.getItemText(row, column=1 + nameIndex))
         sendCommand(
-            "qdir_submit.dequeueCAEJobs(jobList={!r}, nameList={!r})".format(
-                jobList, nameList
+            "qdir_submit.dequeueCAEJobs(qName={!r}, jobList={!r}, nameList={!r}".format(
+                self.qNames[0], jobList, nameList
             )
         )
 
     def submitAll(self, sender, sel, ptr):
         """Submit all CAE jobs"""
-        sendCommand("qdir_submit.submitCAEJobs()")
+        sendCommand("qdir_submit.submitCAEJobs(qName={!r})".format(self.qNames[0]))
         return 1
 
     def getHelp(self, sender, sel, ptr):
@@ -247,5 +256,5 @@ toolset.registerGuiMenuButton(
     author=__author__,
     version=str(__version__),
     helpUrl=__url__,
-    description="Check status of jobs in the QDir Queue",
+    description="Check the status of jobs in QDir Queue",
 )

@@ -32,7 +32,7 @@ Requires python3 on Windows, Linux, or MacOS.
 The pip application is a traditional Python package manager which
 often comes with Python.
 One way to get python3 on Windows is through the
-[Microsoft Store](https://apps.microsoft.com/detail/9PNRBTZXMB4Z).
+[Microsoft Store](https://apps.microsoft.com/detail/9NQ7512CXL7T).
 Here is the command to install qdir once python3 is available:
 ```bash
 python3 -m pip install qdir
@@ -48,13 +48,13 @@ Check the installation with `python3 -m qdir` which will find the location of th
 command scripts and check if they are in your PATH.
 
 ## Installing with uv
-The uv application is a modern, powerful, and fast Python package manager.
-If you have uv then you may use these commands to install qdir as a
-[uv tool](https://docs.astral.sh/uv/guides/tools/#installing-tools)
-and to verify its commands are in your PATH:
+The uv application is a modern, powerful, and fast Python package manager
+which uses virtual environments to keep packages isolated.
+An environment must be *activated* to access its scripts and modules.
+If you use uv then you should activate the virtual environment which will
+contain qdir and then install into it:
 ```bash
-uv tool install qdir
-uv tool update-shell
+uv pip install qdir
 ```
 
 ## Abaqus Finite Element Analysis (FEA) extras
