@@ -26,17 +26,18 @@ shared location on multi-user systems
 in order to coordinate sequential execution among all users.
 
 # Installation
-Requires python3 on Windows, Linux, or MacOS.
+Requires python on Windows, Linux, or MacOS.
 
-## Installing with python3 and pip
+## Installing with python and pip
 The pip application is a traditional Python package manager which
 often comes with Python.
-One way to get python3 on Windows is through the
+One way to get python on Windows is through the
 [Microsoft Store](https://apps.microsoft.com/detail/9NQ7512CXL7T).
-Here is the command to install qdir once python3 is available:
+Here is the command to install qdir once python is available:
 ```bash
-python3 -m pip install qdir
+python -m pip install qdir
 ```
+Note: Use `python3` rather than `python` on Linux.
 
 See [installation of pip](https://pip.pypa.io/en/stable/installation/) if there is "no module named pip."
 
@@ -44,7 +45,7 @@ If there is a warning that the script directory is not in the PATH then
 it must be added in order to use the command line tools.
 Otherwise, [see below without modifying PATH](#usage-without-script-directory-in-path).
 
-Check the installation with `python3 -m qdir` which will find the location of the
+Check the installation with `python -m qdir` which will find the location of the
 command scripts and check if they are in your PATH.
 
 ## Installing with uv
@@ -61,13 +62,13 @@ uv pip install qdir
 The package includes additional files to help Abaqus users submit and monitor the qdir job queue.
 Use the following command to configure Abaqus after qdir itself has been installed:
 ```bash
-python3 -m qdir.abaqus install
+python -m qdir.abaqus install
 ```
 
 By default, the necessary settings are appended to the end of the user `abaqus_v6.env` file.
 The following command may be used to remove qdir settings for Abaqus:
 ```bash
-python3 -m qdir.abaqus uninstall
+python -m qdir.abaqus uninstall
 ```
 
 # Usage
@@ -117,13 +118,13 @@ killing that process ID, for example, `kill 12343`
 Also, deleting a job's status file will terminate or remove the job from queue.
 
 ## Usage without script directory in PATH
-The `qsub`, `qstat`, and `qdel` commands are shortcuts to call python3 methods.
+The `qsub`, `qstat`, and `qdel` commands are shortcuts to call python methods.
 These commands will not be available at the command line if
 their installation directory is not in the PATH
-(check with `python3 -m qdir`).
+(check with `python -m qdir`).
 It's most convenient to add this directory to the PATH but it is also
 possible to run the methods directly with some additional typing,
-such as `python3 -m qdir.qstat` to execute `qstat`
+such as `python -m qdir.qstat` to execute `qstat`
 
 ## Abaqus extras
 Submit Abaqus jobs as usual from the command line, nothing special is required.
