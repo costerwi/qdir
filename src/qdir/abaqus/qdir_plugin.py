@@ -101,14 +101,14 @@ class QDirQueueMonitor(AFXDataDialog):
     def qstat(self):
         """Collect jobInfo of currently queued jobs"""
         self.jobData = []
-        cmd = ["python3", "-m", "qdir.qstat", "--json"]
         env = os.environ.copy()
+        qstat = ["qstat", "--json"]
         sessionQueue = session.queues[self.qNames[0]]
         if sessionQueue.directory:
             env["QDIR_QUEUE"] = sessionQueue.directory
         del env["PYTHONPATH"]  # remove Abaqus modified PYTHONPATH
         try:
-            process = Popen(cmd, stdout=PIPE, stderr=PIPE, env=env)
+            process = Popen(qstat, stdout=PIPE, stderr=PIPE, env=env)
             stdout, stderr = process.communicate()
             returncode = process.returncode
         except OSError as e:
@@ -119,7 +119,7 @@ class QDirQueueMonitor(AFXDataDialog):
             # report error data
             jobInfo = {
                 "status": "Error {}".format(returncode),
-                "name": " ".join(cmd),
+                "name": " ".join(qstat),
                 "stdout": stdout,
                 "stderr": stderr,
             }

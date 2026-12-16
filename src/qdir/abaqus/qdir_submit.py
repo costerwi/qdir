@@ -74,8 +74,7 @@ def dequeueCAEJobs(qName, jobList, nameList):
     from abaqusConstants import SUBMITTED
 
     assert len(jobList) > 0
-    python = os.environ.get("QDIR_PYTHON", "python3")
-    qdel = [python, "-m", "qdir.qdel"] + jobList
+    qdel = ["qdel"] + jobList
     sessionQueue = abaqus.session.queues[qName]
     assert sessionQueue.description == "qdir"
     env = os.environ.copy()
@@ -197,7 +196,7 @@ class QDirQueue(Queue):
     def submit(self, options, env):
         """Create Abaqus job script and submit it to qdir"""
         scriptName = self.createJobScript(options, env)
-        cmd = "python3 -m qdir.qsub {!r}".format(scriptName)
+        cmd = "qsub {!r}".format(scriptName)
         localenv = env.copy()
         if self.qdir_queue:
             localenv["QDIR_QUEUE"] = self.qdir_queue
