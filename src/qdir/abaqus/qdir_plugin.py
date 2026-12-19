@@ -209,7 +209,7 @@ class QDirQueueMonitor(AFXDataDialog):
                 jobList.append(self.table.getItemText(row, column=1 + jobIdIndex))
                 nameList.append(self.table.getItemText(row, column=1 + nameIndex))
         sendCommand(
-            "qdir_submit.dequeueCAEJobs(qName={!r}, jobList={!r}, nameList={!r}".format(
+            "qdir_submit.dequeueCAEJobs(qName={!r}, jobList={!r}, nameList={!r})".format(
                 self.qNames[0], jobList, nameList
             )
         )
