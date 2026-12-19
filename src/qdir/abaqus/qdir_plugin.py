@@ -54,7 +54,12 @@ class QDirQueueMonitor(AFXDataDialog):
         FXMAPFUNC(self, SEL_COMMAND, self.ID_HELP, QDirQueueMonitor.getHelp)
         self.appendActionButton(self.DISMISS)
         self.updateTimer = None
-        userHeadings = os.environ.get("QDIR_GUI_HEADINGS", "time status name").split()
+        userHeadings = (
+            os.environ.get("QDIR_GUI_HEADINGS", "time status name")
+            .lower()
+            .replace("jobid", "jobId")
+            .split()
+        )
         self.headings = list(userHeadings)
         for requiredHeading in ("name", "jobId"):
             if not requiredHeading in self.headings:
