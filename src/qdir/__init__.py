@@ -25,7 +25,7 @@ in order to coordinate sequential execution among all users.
 """
 
 __author__ = "Carl Osterwisch"
-__version__ = "1.4.2"
+__version__ = "1.4.3"
 __url__ = "https://github.com/costerwi/qdir/"
 
 import json
