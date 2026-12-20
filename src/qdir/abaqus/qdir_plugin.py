@@ -8,7 +8,7 @@ OS environment variables may be used for customization:
 
 from __future__ import print_function, with_statement
 
-__version__ = "1.4.2"
+__version__ = "1.4.3"
 __author__ = "Carl Osterwisch"
 __url__ = "https://github.com/costerwi/qdir/"
 
@@ -54,7 +54,12 @@ class QDirQueueMonitor(AFXDataDialog):
         FXMAPFUNC(self, SEL_COMMAND, self.ID_HELP, QDirQueueMonitor.getHelp)
         self.appendActionButton(self.DISMISS)
         self.updateTimer = None
-        userHeadings = os.environ.get("QDIR_GUI_HEADINGS", "time status name").split()
+        userHeadings = (
+            os.environ.get("QDIR_GUI_HEADINGS", "time status name")
+            .lower()
+            .replace("jobid", "jobId")
+            .split()
+        )
         self.headings = list(userHeadings)
         for requiredHeading in ("name", "jobId"):
             if not requiredHeading in self.headings:
@@ -209,7 +214,7 @@ class QDirQueueMonitor(AFXDataDialog):
                 jobList.append(self.table.getItemText(row, column=1 + jobIdIndex))
                 nameList.append(self.table.getItemText(row, column=1 + nameIndex))
         sendCommand(
-            "qdir_submit.dequeueCAEJobs(qName={!r}, jobList={!r}, nameList={!r}".format(
+            "qdir_submit.dequeueCAEJobs(qName={!r}, jobList={!r}, nameList={!r})".format(
                 self.qNames[0], jobList, nameList
             )
         )
