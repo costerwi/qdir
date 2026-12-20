@@ -293,7 +293,13 @@ class Queue:
 
 
 def humanDuration(seconds: float) -> str:
-    for unit, per in ("days", 86400), ("hours", 3600), ("minutes", 60):
+    for unit, per in (
+        ("months", 86400*365/12),
+        ("weeks", 86400*7),
+        ("days", 86400),
+        ("hours", 3600),
+        ("minutes", 60),
+    ):
         if seconds >= 1.1 * per:
             return f"{seconds / per:.2g} {unit}"
     return f"{seconds:.2g} seconds"
