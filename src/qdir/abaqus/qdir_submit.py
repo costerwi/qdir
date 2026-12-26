@@ -16,7 +16,6 @@ from string import Template
 from subprocess import Popen
 from textwrap import dedent
 
-import driverUtils
 from driverQueues import Queue
 
 dirname = os.path.dirname(os.path.normpath(__file__))
@@ -47,7 +46,7 @@ def initCAE(queue):
             session.Queue(
                 name=queue.name,
                 queueName=queue.name,
-                driver=driverUtils.getDriverName(),
+                driver=os.environ["ABA_COMMAND"],
                 remotePlatform=WINDOWS if system() == "Windows" else UNIX,
                 directory=queue.qdir_queue,
                 description="qdir",
@@ -183,7 +182,7 @@ class QDirQueue(Queue):
         with open(scriptName, "w") as jobFile:
             print(
                 self.template.substitute(
-                    abaqus=self.getDriverName(),
+                    abaqus=os.environ["ABA_COMMAND"],
                     job=job,
                     exports=exports,
                 ),
