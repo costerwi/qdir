@@ -127,6 +127,8 @@ possible to run the methods directly with some additional typing,
 such as `python -m qdir.qstat` to execute `qstat`
 
 ## Abaqus extras
+Within `abaqus_v6.env` the setting `run_mode=BATCH` so that
+command-line jobs will go to the queue by default.
 Submit Abaqus jobs as usual from the command line, nothing special is required.
 For example, to submit the *whatever.inp* model for analysis on 4 cpu cores:
 ```bash
@@ -135,7 +137,11 @@ abaqus job=whatever cpus=4
 Internally this will invoke the `qdir_submit.py` module to create a job script
 for this model and submit it to the queue.
 
-You may also submit jobs within Abaqus CAE by selecting `qdir` as the Job's queue before submitting.
+To bypass the queue you may append either the `interactive` or `background`
+parameters to your command.
+
+You may submit jobs within Abaqus CAE by selecting `qdir` as the Job's queue before submitting.
+Unfortunately, there is no way to make this the default behavior.
 You may check the queue status within CAE in the menu `Plug-ins > QDir Job Queue Monitor...`
 Click on a Job to see more detailed information.
 Right-click on a Job to open a popup menu allowing you to delete the Job.

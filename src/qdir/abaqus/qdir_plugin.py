@@ -8,7 +8,7 @@ OS environment variables may be used for customization:
 
 from __future__ import print_function, with_statement
 
-__version__ = "1.4.3"
+__version__ = "1.4.4"
 __author__ = "Carl Osterwisch"
 __url__ = "https://github.com/costerwi/qdir/"
 
